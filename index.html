@@ -160,7 +160,7 @@ details.cl .body{padding:0 16px 16px}
   <header class="top">
     <div class="brand"><div class="school" id="schoolName">Sĩ số và bán trú</div><div class="yr" id="yearLine"></div></div>
     <nav class="tabs" aria-label="Các mục">
-      <a href="#tong-quat" data-tab="tong-quat">Tổng quát</a><a href="#lop" data-tab="lop">Nhập lớp</a><a href="#ban-tru" data-tab="ban-tru">Bán trú</a><a href="#thiet-lap" data-tab="thiet-lap" id="setupTab" hidden>Thiết lập</a>
+      <a href="#si-so" data-tab="si-so">Sĩ số</a><a href="#ban-tru" data-tab="ban-tru">Bán trú</a><a href="#thiet-lap" data-tab="thiet-lap" id="setupTab" hidden>Thiết lập</a>
     </nav>
     <button class="status" id="status" data-act="retry" data-s="saved" title=""><i></i><span>Đang tải…</span></button>
     <span class="who" id="who"></span><button class="lnk" id="outBtn" data-act="signout" hidden>Đăng xuất</button>
@@ -205,7 +205,7 @@ var $=function(s){return document.querySelector(s)};
 var uid=function(p){return p+Date.now().toString(36)+Math.random().toString(36).slice(2,5)};
 
 function vnToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}
-var S={section:'tong-quat',period:'ngay',date:vnToday(),today:vnToday(),loaded:false,drawer:null,justAdded:null,armed:null,admin:false,gate:'init',gateErr:'',staff:[],restore:null};
+var S={section:'si-so',mode:'tq',period:'ngay',date:vnToday(),today:vnToday(),loaded:false,drawer:null,justAdded:null,armed:null,admin:false,gate:'init',gateErr:'',staff:[],restore:null};
 var locked=function(date){return date<S.today&&!S.admin};
 var lockNote=function(date){return locked(date)?'<div class="note"><span>Ngày này đã qua nên đã khóa. Chỉ tài khoản quản trị mới sửa được.</span></div>':''};
 var cfg=null, days={}, store=null, lastErr=null, savedAt=null;
@@ -319,8 +319,8 @@ function renderHead(){
 function renderToolbar(){
   var el=$('#toolbar');
   if(S.gate!=='ok'||S.section==='thiet-lap'||!cfg||!cfg.classes.length){el.innerHTML='';return}
-  var seg=(S.section==='lop'?[['ngay','Ngày']]:[['ngay','Ngày'],['thang','Tháng'],['nam','Năm']]).map(function(p){return '<button data-act="period" data-v="'+p[0]+'" aria-pressed="'+((S.section==='lop'?'ngay':S.period)===p[0])+'">'+p[1]+'</button>'}).join('');
-  var y=+S.date.slice(0,4),m=+S.date.slice(5,7),nav,per=S.section==='lop'?'ngay':S.period;
+  var seg=(S.mode==='nhap'?[['ngay','Ngày']]:[['ngay','Ngày'],['thang','Tháng'],['nam','Năm']]).map(function(p){return '<button data-act="period" data-v="'+p[0]+'" aria-pressed="'+((S.mode==='nhap'?'ngay':S.period)===p[0])+'">'+p[1]+'</button>'}).join('');
+  var y=+S.date.slice(0,4),m=+S.date.slice(5,7),nav,per=S.mode==='nhap'?'ngay':S.period;
   if(per==='ngay'){
     nav='<button class="ib" data-act="nav" data-d="-1" aria-label="Ngày trước">‹</button><input class="fld" type="date" id="dateIn" value="'+S.date+'" aria-label="Chọn ngày"><button class="ib" data-act="nav" data-d="1" aria-label="Ngày sau">›</button>'+
         '<button class="btn" data-act="today">Hôm nay</button><span class="dlabel">'+WDL[parse(S.date).getDay()]+'</span>'}
@@ -331,7 +331,8 @@ function renderToolbar(){
   else{
     var yo2='',ty2=+S.today.slice(0,4);for(var k=Math.min(y,ty2-3);k<=Math.max(y,ty2+1);k++)yo2+='<option'+(k===y?' selected':'')+'>'+k+'</option>';
     nav='<button class="ib" data-act="nav" data-d="-1" aria-label="Năm trước">‹</button><select class="fld" id="selY" aria-label="Năm">'+yo2+'</select><button class="ib" data-act="nav" data-d="1" aria-label="Năm sau">›</button><button class="btn" data-act="today">Năm nay</button>'}
-  el.innerHTML='<div class="seg" role="group" aria-label="Xem theo">'+seg+'</div><div class="datenav">'+nav+'</div>'}
+  var modes=[['tq','Tổng quát'],['nhap','Nhập lớp']].map(function(p){return '<button data-act="mode" data-v="'+p[0]+'" aria-pressed="'+(S.mode===p[0])+'">'+p[1]+'</button>'}).join('');
+  el.innerHTML='<div class="seg" role="group" aria-label="Phần">'+modes+'</div><div class="seg" role="group" aria-label="Xem theo">'+seg+'</div><div class="datenav">'+nav+'</div>'}
 function renderView(){
   var el=$('#view');
   if(S.gate!=='ok'){el.innerHTML=gateHTML();return}
@@ -340,8 +341,8 @@ function renderView(){
   if(S.section==='thiet-lap'){el.innerHTML=S.admin?vSetup():'<div class="card empty"><h2>Chỉ quản trị mới chỉnh sửa thiết lập</h2><p>Danh sách lớp và học sinh do tài khoản quản trị quản lý.</p></div>';renderStaff();return}
   if(!cfg||!cfg.classes.length){el.innerHTML=vEmpty();return}
   var h='';
-  if(S.section==='lop'){el.innerHTML=vClasses();return}
-  var fn=S.section==='tong-quat'?{ngay:vAttDay,thang:vAttMonth,nam:vAttYear}:{ngay:vMealDay,thang:vMealMonth,nam:vMealYear};
+  if(S.mode==='nhap'){el.innerHTML=vClasses();return}
+  var fn=S.section==='si-so'?{ngay:vAttDay,thang:vAttMonth,nam:vAttYear}:{ngay:vMealDay,thang:vMealMonth,nam:vMealYear};
   el.innerHTML=h+fn[S.period]()}
 function vEmpty(){return '<div class="card empty"><h2>Chưa có danh sách lớp</h2>'+(S.admin?'<p>Nhập các lớp và danh sách học sinh ở mục Thiết lập, sau đó giáo viên báo cáo sĩ số mỗi ngày.</p><div class="row"><a class="btn pri" href="#thiet-lap" style="text-decoration:none">Thiết lập lớp</a></div>':'<p>Nhờ tài khoản quản trị nhập danh sách lớp ở mục Thiết lập, rồi mở lại trang này.</p>')+'</div>'}
 var stat=function(k,v,s,cl){return '<div class="stat"><div class="k">'+k+'</div><div class="v '+(cl||'')+'">'+v+'</div>'+(s?'<div class="s">'+s+'</div>':'')+'</div>'};
@@ -372,10 +373,11 @@ function vAttDay(){
 
 /* ---------- Nhập lớp ---------- */
 function vClasses(){
-  var date=S.date;
-  return lockNote(date)+'<section class="card"><h2>Chọn lớp để '+(locked(date)?'xem':'nhập')+'</h2><div class="grid">'+sorted().map(function(c){
-    var x=cday(c,date),m=meal(date,c);
-    return '<button class="cc'+(x.ok?' on':'')+'" data-act="open-class" data-cid="'+c.id+'"><b>'+esc(c.name)+'</b><span>'+x.size+' học sinh'+(x.ok?' · vắng '+x.absent.length:'')+'</span><span>Trưa '+(isn(m.lunch)?m.lunch:'—')+' · Tối '+(isn(m.dinner)?m.dinner:'—')+'</span><span class="'+(x.ok?'ok':'cp')+'">'+(x.ok?'Đã báo cáo':'Chưa báo cáo')+'</span></button>'}).join('')+'</div></section>'}
+  var date=S.date,an=S.section==='ban-tru';
+  return lockNote(date)+'<section class="card"><h2>'+(an?'Báo ăn bán trú':'Điểm danh sĩ số')+': chọn lớp để '+(locked(date)?'xem':'nhập')+'</h2><div class="grid">'+sorted().map(function(c){
+    var x=cday(c,date),m=meal(date,c),done=an?(isn(m.lunch)||isn(m.dinner)):x.ok;
+    var line=an?'Trưa '+(isn(m.lunch)?m.lunch:'—')+' · Tối '+(isn(m.dinner)?m.dinner:'—'):(x.ok?'Có mặt '+x.present+' · vắng '+x.absent.length:'Chưa điểm danh');
+    return '<button class="cc'+(done?' on':'')+'" data-act="open-class" data-cid="'+c.id+'"><b>'+esc(c.name)+'</b><span>'+x.size+' học sinh</span><span>'+line+'</span><span class="'+(done?'ok':'cp')+'">'+(done?'Đã báo cáo':'Chưa báo cáo')+'</span></button>'}).join('')+'</div></section>'}
 
 /* ---------- Sĩ số: tháng / năm ---------- */
 function classPeriodTable(prefix,kind){
@@ -404,7 +406,7 @@ function vMealDay(){
     g[1].forEach(function(c){var m=meal(date,c);rows+='<tr><td class="l"><b>'+esc(c.name)+'</b></td><td>'+cday(c,date).size+'</td><td>'+has(m.lunch)+'</td><td>'+has(m.dinner)+'</td></tr>'});
     if(g[1].length>1)rows+=sum('sub','Cộng '+g[0].toLowerCase(),g[1])});
   rows+=sum('tot','Toàn trường',cls());
-  return '<section class="card"><h2>Báo ăn ngày '+dmy(date)+'</h2><div class="sub">Số liệu nhập ở mục Nhập lớp.</div><div class="tw"><table><thead><tr><th>Lớp</th><th>Sĩ số</th><th>Ăn trưa</th><th>Ăn tối</th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'}
+  return '<section class="card"><h2>Báo ăn ngày '+dmy(date)+'</h2><div class="sub">Số liệu nhập ở phần Nhập lớp của mảng Bán trú.</div><div class="tw"><table><thead><tr><th>Lớp</th><th>Sĩ số</th><th>Ăn trưa</th><th>Ăn tối</th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'}
 function mealClassTable(prefix,kind){
   var rows='',tl=0,td=0;
   sorted().forEach(function(c){var t=mealClass(c,prefix);tl+=t.l;td+=t.d;
@@ -453,13 +455,15 @@ function renderDrawer(focusId){
   var D=S.drawer,c=cls().filter(function(x){return x.id===D.cid})[0];
   if(!c){closeDrawer();return}
   var box=$('#drawer'),act=document.activeElement,keep=!focusId&&act&&box.contains(act)?act:null,kid=keep&&keep.id,kval=keep&&keep.value,db0=box.querySelector('.db'),top=db0?db0.scrollTop:0;
-  box.innerHTML=D.kind==='hist'?histHTML(c,D.prefix):D.kind==='view'?viewHTML(c):dayHTML(c);
+  box.innerHTML=D.kind==='hist'?histHTML(c,D.prefix):D.kind==='view'?viewHTML(c):D.kind==='meal'?mealHTML(c):dayHTML(c);
   var db1=box.querySelector('.db');if(db1)db1.scrollTop=top;
   var f=document.getElementById(focusId||kid);if(f){if(kid==='freeName')f.value=kval;f.focus()}}
-function mealBox(c,date){
-  var x=cday(c,date),m=meal(date,c),dis=locked(date)?' disabled':'';
-  var inp=function(f,label){return '<label>'+label+'<input class="num'+(x.ok&&isn(m[f])&&m[f]>x.present?' over':'')+'" type="number" min="0" inputmode="numeric" id="m-'+f+'" data-act="meal" data-f="'+f+'" data-cid="'+c.id+'" value="'+(isn(m[f])?m[f]:'')+'"'+dis+'></label>'};
-  return '<div class="meals">'+inp('lunch','Số HS ăn trưa')+inp('dinner','Số HS ăn tối')+'<button class="btn sm" data-act="copy-meal" data-cid="'+c.id+'"'+dis+'>Lấy số ngày trước</button></div>'}
+function mealHTML(c){
+  var date=S.date,size=csize(c),m=meal(date,c),dis=locked(date)?' disabled':'';
+  var inp=function(f,label){return '<label>'+label+'<input class="num'+(isn(m[f])&&m[f]>size?' over':'')+'" type="number" min="0" inputmode="numeric" id="m-'+f+'" data-act="meal" data-f="'+f+'" data-cid="'+c.id+'" value="'+(isn(m[f])?m[f]:'')+'"'+dis+'></label>'};
+  return '<div class="dh"><div><h2>Báo ăn lớp '+esc(c.name)+'</h2><div class="sm">'+(c.teacher?'GVCN '+esc(c.teacher)+' · ':'')+WDL[parse(date).getDay()]+', '+dmy(date)+'</div></div><button class="ib x" data-act="close-drawer" aria-label="Đóng">×</button></div>'+
+   '<div class="db"><p class="muted">Sĩ số lớp: '+size+' học sinh. Ô đỏ là số suất lớn hơn sĩ số.</p><div class="meals">'+inp('lunch','Số HS ăn trưa')+inp('dinner','Số HS ăn tối')+'<button class="btn sm" data-act="copy-meal" data-cid="'+c.id+'"'+dis+'>Lấy số ngày trước</button></div></div>'+
+   '<div class="df"><span>'+(locked(date)?'Đã khóa':'Số liệu tự động lưu')+'</span><button class="btn pri" data-act="close-drawer">Xong</button></div>'}
 function viewHTML(c){
   var date=S.date,x=cday(c,date);
   var body=!x.ok?'<p class="muted">Lớp chưa báo cáo ngày này.</p>':!x.absent.length?'<p class="muted">Cả lớp có mặt đủ.</p>':x.absent.map(function(e){
@@ -486,7 +490,7 @@ function dayHTML(c){
   var free=!c.students.length&&!lk?'<div class="free"><input id="freeName" type="text" placeholder="Họ tên em vắng" maxlength="60"><button class="btn" data-act="add-free">Thêm</button></div>':'';
   var at=x.at?new Date(x.at):null;
   return '<div class="dh"><div><h2>Lớp '+esc(c.name)+'</h2><div class="sm">'+(c.teacher?'GVCN '+esc(c.teacher)+' · ':'')+WDL[parse(date).getDay()]+', '+dmy(date)+'</div></div><button class="ib x" data-act="close-drawer" aria-label="Đóng">×</button></div>'+
-   '<div class="db">'+mealBox(c,date)+'<div class="mini"><div><b>'+x.size+'</b><span>Sĩ số</span></div><div><b>'+(x.ok?x.present:'—')+'</b><span>Có mặt</span></div><div><b class="cp">'+x.p+'</b><span>Vắng có phép</span></div><div><b class="kp">'+x.k+'</b><span>Vắng không phép</span></div></div>'+
+   '<div class="db"><div class="mini"><div><b>'+x.size+'</b><span>Sĩ số</span></div><div><b>'+(x.ok?x.present:'—')+'</b><span>Có mặt</span></div><div><b class="cp">'+x.p+'</b><span>Vắng có phép</span></div><div><b class="kp">'+x.k+'</b><span>Vắng không phép</span></div></div>'+
    '<div class="seg dtabs" role="group"><button data-act="dtab" data-v="absent" aria-pressed="'+(D.tab!=='roll')+'">Danh sách vắng ('+abs.length+')</button><button data-act="dtab" data-v="roll" aria-pressed="'+(D.tab==='roll')+'">Điểm danh cả lớp</button></div>'+free+body+'</div>'+
    '<div class="df"><span>'+(x.ok?'<span class="chip on">Đã báo cáo'+(at?' · cập nhật '+pad(at.getHours())+':'+pad(at.getMinutes()):'')+'</span>':'<span class="chip">Chưa báo cáo</span>')+'</span>'+(x.ok||lk?(lk?'<span>Đã khóa</span>':''):'<button class="btn pri" data-act="confirm-att">Xác nhận báo cáo</button>')+'</div>'}
 function histHTML(c,prefix){
@@ -505,12 +509,13 @@ function ensureCfg(){if(!cfg)cfg={name:'',year:'',classes:[]};return cfg}
 function findClass(id){return cls().filter(function(c){return c.id===id})[0]}
 document.addEventListener('click',function(ev){
   var t=ev.target.closest('[data-act]');if(!t)return;var a=t.dataset.act,D=S.drawer;
-  if(a==='period'){S.period=t.dataset.v;S.armed=null;renderToolbar();renderView()}
-  else if(a==='nav'){var n=+t.dataset.d;var per=S.section==='lop'?'ngay':S.period;S.date=per==='ngay'?addDays(S.date,n):per==='thang'?addMonths(S.date,n):addMonths(S.date,12*n);renderToolbar();renderView()}
+  if(a==='mode'){S.mode=t.dataset.v;renderToolbar();renderView()}
+  else if(a==='period'){S.period=t.dataset.v;S.armed=null;renderToolbar();renderView()}
+  else if(a==='nav'){var n=+t.dataset.d;var per=S.mode==='nhap'?'ngay':S.period;S.date=per==='ngay'?addDays(S.date,n):per==='thang'?addMonths(S.date,n):addMonths(S.date,12*n);renderToolbar();renderView()}
   else if(a==='today'){S.date=S.today;renderToolbar();renderView()}
   else if(a==='goto-day'){S.date=t.dataset.date;S.period='ngay';renderToolbar();renderView();window.scrollTo(0,0)}
   else if(a==='goto-month'){S.date=t.dataset.month+'-01';S.period='thang';renderToolbar();renderView();window.scrollTo(0,0)}
-  else if(a==='open-class'){openDrawer({kind:'day',cid:t.dataset.cid,tab:'roll'})}
+  else if(a==='open-class'){openDrawer(S.section==='ban-tru'?{kind:'meal',cid:t.dataset.cid}:{kind:'day',cid:t.dataset.cid,tab:'roll'})}
   else if(a==='view-class'){openDrawer({kind:'view',cid:t.dataset.cid})}
   else if(a==='open-hist'){openDrawer({kind:'hist',cid:t.dataset.cid,prefix:t.dataset.prefix})}
   else if(a==='close-drawer'){closeDrawer()}
@@ -545,7 +550,7 @@ document.addEventListener('input',function(ev){
   if(a==='reason'){var c=findClass(S.drawer.cid),e=attOf(S.date,c).absent.filter(function(x){return x.sid===t.dataset.sid})[0];if(e){e.reason=t.value;touch(S.date,c)}}
   else if(a==='meal'){var c2=findClass(t.dataset.cid),d=dayRef(S.date),m=d.meal[c2.id]||(d.meal[c2.id]={}),v=t.value===''?null:Math.max(0,Math.floor(+t.value));
     if(v===null)delete m[t.dataset.f];else m[t.dataset.f]=v;
-    var x=cday(c2,S.date);t.classList.toggle('over',x.ok&&v!==null&&v>x.present);
+    t.classList.toggle('over',v!==null&&v>csize(c2));
     queuePart(S.date,'meal',c2.id);renderView()}});
 document.addEventListener('change',function(ev){
   var t=ev.target,a=t.dataset&&t.dataset.act;
@@ -571,7 +576,7 @@ function checkDay(){var t=vnToday();if(t===S.today)return;if(S.date===S.today)S.
 document.addEventListener('visibilitychange',function(){if(document.hidden)flushAll();else checkDay()});
 setInterval(checkDay,30000);
 window.addEventListener('pagehide',flushAll);
-function route(){var h=location.hash.slice(1);S.section=['tong-quat','lop','ban-tru','thiet-lap'].indexOf(h)>=0?h:'tong-quat';S.armed=null;if(S.drawer){S.drawer=null;$('#scrim').hidden=true;$('#drawer').hidden=true}renderAll()}
+function route(){var h=location.hash.slice(1);S.mode='tq';S.section=['si-so','ban-tru','thiet-lap'].indexOf(h)>=0?h:'si-so';S.armed=null;if(S.drawer){S.drawer=null;$('#scrim').hidden=true;$('#drawer').hidden=true}renderAll()}
 
 /* ---------- đăng nhập và khởi động ---------- */
 function gateHTML(){
