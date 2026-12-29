@@ -143,7 +143,15 @@ details.cl .body{padding:0 16px 16px}
 #bkMsg,#stMsg{font-size:13px;color:var(--muted);padding:0 16px 14px}
 #bkMsg:empty,#stMsg:empty{display:none}
 .gateerr{color:var(--bad);margin:10px 0 0;font-size:14px}
-@media (max-width:640px){.hide-sm{display:none}.stat .v{font-size:21px}.tabs a{padding:6px 12px}}
+.bar{display:inline-block;width:70px;height:7px;border-radius:4px;background:var(--line);margin-right:8px;vertical-align:middle;overflow:hidden}
+.bar b{display:block;height:100%;background:var(--ok)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;padding:12px 16px 16px}
+.cc{text-align:left;border:1px solid var(--line);border-left:5px solid var(--warn);border-radius:10px;background:var(--surface);padding:12px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.cc:hover{background:var(--accent-weak)} .cc.on{border-left-color:var(--ok)}
+.cc b{font-size:20px} .cc span{font-size:13px;color:var(--muted)}
+.meals{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;padding:10px 12px;margin-bottom:12px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px}
+.meals label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted)}
+@media (max-width:640px){.tabs{order:3;width:100%;overflow-x:auto}.tabs a{flex:1;text-align:center}.bar{display:none}.hide-sm{display:none}.stat .v{font-size:21px}.tabs a{padding:6px 12px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -152,7 +160,7 @@ details.cl .body{padding:0 16px 16px}
   <header class="top">
     <div class="brand"><div class="school" id="schoolName">Sĩ số và bán trú</div><div class="yr" id="yearLine"></div></div>
     <nav class="tabs" aria-label="Các mục">
-      <a href="#si-so" data-tab="si-so">Sĩ số</a><a href="#ban-tru" data-tab="ban-tru">Bán trú</a><a href="#thiet-lap" data-tab="thiet-lap">Thiết lập</a>
+      <a href="#tong-quat" data-tab="tong-quat">Tổng quát</a><a href="#lop" data-tab="lop">Nhập lớp</a><a href="#ban-tru" data-tab="ban-tru">Bán trú</a><a href="#thiet-lap" data-tab="thiet-lap" id="setupTab" hidden>Thiết lập</a>
     </nav>
     <button class="status" id="status" data-act="retry" data-s="saved" title=""><i></i><span>Đang tải…</span></button>
     <span class="who" id="who"></span><button class="lnk" id="outBtn" data-act="signout" hidden>Đăng xuất</button>
@@ -167,7 +175,7 @@ details.cl .body{padding:0 16px 16px}
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {getAuth,onAuthStateChanged,signInWithPopup,GoogleAuthProvider,signOut} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import {getFirestore,doc,getDoc,getDocs,setDoc,deleteDoc,onSnapshot,collection,query,where,documentId} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import {getFirestore,FieldPath,doc,getDoc,getDocs,setDoc,deleteDoc,onSnapshot,collection,query,where,documentId} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyDo3q-bWe9UL83-fPHn24DG-DG0YF8xEBc",
   authDomain: "so-si-so-ban-tru.firebaseapp.com",
@@ -196,7 +204,8 @@ var clone=function(o){return JSON.parse(JSON.stringify(o))};
 var $=function(s){return document.querySelector(s)};
 var uid=function(p){return p+Date.now().toString(36)+Math.random().toString(36).slice(2,5)};
 
-var S={section:'si-so',period:'ngay',date:ymd(new Date()),today:ymd(new Date()),loaded:false,drawer:null,justAdded:null,armed:null,admin:false,gate:'init',gateErr:'',staff:[],restore:null};
+function vnToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}
+var S={section:'tong-quat',period:'ngay',date:vnToday(),today:vnToday(),loaded:false,drawer:null,justAdded:null,armed:null,admin:false,gate:'init',gateErr:'',staff:[],restore:null};
 var locked=function(date){return date<S.today&&!S.admin};
 var lockNote=function(date){return locked(date)?'<div class="note"><span>Ngày này đã qua nên đã khóa. Chỉ tài khoản quản trị mới sửa được.</span></div>':''};
 var cfg=null, days={}, store=null, lastErr=null, savedAt=null;
@@ -224,11 +233,11 @@ function mealPeriod(prefix){var t={l:0,d:0,days:0};datesOf(prefix).forEach(funct
 function mealClass(c,prefix){var t={l:0,d:0,days:0};datesOf(prefix).forEach(function(d){var m=meal(d,c);if(isn(m.lunch)||isn(m.dinner)){t.days++;t.l+=m.lunch||0;t.d+=m.dinner||0}});return t}
 function dayRef(date){var d=days[date]||(days[date]={});if(!d.att)d.att={};if(!d.meal)d.meal={};return d}
 function attOf(date,c){var d=dayRef(date);return d.att[c.id]||(d.att[c.id]={ok:false,absent:[]})}
-function touch(date,c){var a=attOf(date,c);a.ok=true;a.size=csize(c);a.at=new Date().toISOString();queueDay(date)}
+function touch(date,c){var a=attOf(date,c);a.ok=true;a.size=csize(c);a.at=new Date().toISOString();queuePart(date,'att',c.id)}
 
 /* ---------- lưu trữ (Firebase) ---------- */
 var app=initializeApp(FIREBASE_CONFIG),auth=getAuth(app),db=getFirestore(app);
-var ROOT_ADMINS=['pr.hongvn@gmail.com'],me=null;
+var ADMIN='pr.hongvn@gmail.com',me=null; /* tài khoản quản trị DUY NHẤT, phải trùng với firestore.rules */
 function fbStore(){
   var cref=doc(db,'config','school'),unsubC=null,unsubY=null,unsubS=null,year=null,hnd=null;
   var api={mode:'cloud',
@@ -245,6 +254,8 @@ function fbStore(){
     allDays:function(){return getDocs(collection(db,'days')).then(function(sn){var o={};sn.forEach(function(d){o[d.id]=d.data()});return o})},
     setConfig:function(c){return setDoc(cref,clone(c))},
     setDay:function(id,v){return setDoc(doc(db,'days',id),clone(v))},
+    setPart:function(id,kind,cid,v){var o={};o[kind]={};o[kind][cid]=clone(v);return setDoc(doc(db,'days',id),o,{mergeFields:[new FieldPath(kind,cid)]})},
+    getDay:function(id){return getDoc(doc(db,'days',id)).then(function(sn){return sn.exists()?sn.data():null})},
     delDay:function(id){return deleteDoc(doc(db,'days',id))},
     setStaff:function(email,v){return setDoc(doc(db,'staff',email),v)},
     delStaff:function(email){return deleteDoc(doc(db,'staff',email))}};
@@ -258,13 +269,18 @@ function makeWriter(fn){
       clearTimeout(w.t);w.t=0;
       if(w.busy){w.again=true;return}
       w.busy=true;w.dirty=false;
-      try{await fn();lastErr=null;savedAt=new Date()}catch(e){w.dirty=true;lastErr=e}
+      try{await fn();lastErr=null;savedAt=new Date()}catch(e){w.dirty=true;lastErr=e;if(e&&e.code==='permission-denied'&&w.undo){w.dirty=false;w.again=false;w.undo()}}
       w.busy=false;
       if(w.again){w.again=false;w.run();return}
       refreshStatus()}};
   return w}
 var cfgW=makeWriter(function(){return store.setConfig(cfg)});
-function queueDay(date){var w=writers[date]||(writers[date]=makeWriter(function(){return store.setDay(date,days[date])}));w.queue()}
+function queuePart(date,kind,cid){
+  var key=date+'|'+kind+'|'+cid,w=writers[key];
+  if(!w){w=writers[key]=makeWriter(function(){return store.setPart(date,kind,cid,days[date][kind][cid])});
+    w.date=date;w.kind=kind;w.cid=cid;
+    w.undo=function(){store.getDay(date).then(function(v){if(v)days[date]=v;else delete days[date];renderAll()}).catch(onError)}}
+  w.queue()}
 function queueCfg(){cfgW.queue()}
 function pendingAny(){return cfgW.dirty||cfgW.busy||Object.keys(writers).some(function(k){return writers[k].dirty||writers[k].busy})}
 function flushAll(){if(cfgW.dirty)cfgW.run();Object.keys(writers).forEach(function(k){if(writers[k].dirty)writers[k].run()})}
@@ -284,9 +300,12 @@ function onConfig(c,confirmed){
   if(c||confirmed){cfg=c?normCfg(c):null;S.loaded=true;clearTimeout(loadTimer);renderAll()}}
 function normCfg(c){c.classes=(c.classes||[]).map(function(k){k.students=k.students||[];k.teacher=k.teacher||'';return k});return c}
 function onDays(list){
-  list.forEach(function(ch){var w=writers[ch.id];if(w&&(w.dirty||w.busy))return;
-    if(ch.type==='removed')delete days[ch.id];else days[ch.id]=ch.data});
-  renderAll()}
+  list.forEach(function(ch){
+    var mine=Object.keys(writers).map(function(k){return writers[k]}).filter(function(w){return w.date===ch.id&&(w.dirty||w.busy)});
+    var next=ch.type==='removed'?{}:clone(ch.data);
+    mine.forEach(function(w){var v=days[ch.id]&&days[ch.id][w.kind]&&days[ch.id][w.kind][w.cid];if(v){(next[w.kind]=next[w.kind]||{})[w.cid]=v}});
+    if(ch.type==='removed'&&!mine.length)delete days[ch.id];else days[ch.id]=next});
+  if(S.section==='thiet-lap'){if(S.drawer)renderDrawer()}else renderAll()}
 function onError(e){lastErr=e;refreshStatus()}
 
 /* ---------- giao diện chung ---------- */
@@ -294,17 +313,18 @@ function renderAll(){renderHead();renderToolbar();renderView();if(S.drawer)rende
 function renderHead(){
   $('#schoolName').textContent=(cfg&&cfg.name)||'Sĩ số và bán trú';
   $('#who').textContent=me?me.email:'';$('#outBtn').hidden=!me;
+  $('#setupTab').hidden=!S.admin;
   $('#yearLine').textContent=cfg&&cfg.year?'Năm học '+cfg.year:'';
   document.querySelectorAll('.tabs a').forEach(function(a){if(a.dataset.tab===S.section)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
 function renderToolbar(){
   var el=$('#toolbar');
   if(S.gate!=='ok'||S.section==='thiet-lap'||!cfg||!cfg.classes.length){el.innerHTML='';return}
-  var seg=[['ngay','Ngày'],['thang','Tháng'],['nam','Năm']].map(function(p){return '<button data-act="period" data-v="'+p[0]+'" aria-pressed="'+(S.period===p[0])+'">'+p[1]+'</button>'}).join('');
-  var y=+S.date.slice(0,4),m=+S.date.slice(5,7),nav;
-  if(S.period==='ngay'){
+  var seg=(S.section==='lop'?[['ngay','Ngày']]:[['ngay','Ngày'],['thang','Tháng'],['nam','Năm']]).map(function(p){return '<button data-act="period" data-v="'+p[0]+'" aria-pressed="'+((S.section==='lop'?'ngay':S.period)===p[0])+'">'+p[1]+'</button>'}).join('');
+  var y=+S.date.slice(0,4),m=+S.date.slice(5,7),nav,per=S.section==='lop'?'ngay':S.period;
+  if(per==='ngay'){
     nav='<button class="ib" data-act="nav" data-d="-1" aria-label="Ngày trước">‹</button><input class="fld" type="date" id="dateIn" value="'+S.date+'" aria-label="Chọn ngày"><button class="ib" data-act="nav" data-d="1" aria-label="Ngày sau">›</button>'+
         '<button class="btn" data-act="today">Hôm nay</button><span class="dlabel">'+WDL[parse(S.date).getDay()]+'</span>'}
-  else if(S.period==='thang'){
+  else if(per==='thang'){
     var mo='',yo='';for(var i=1;i<=12;i++)mo+='<option value="'+i+'"'+(i===m?' selected':'')+'>Tháng '+i+'</option>';
     var ty=+S.today.slice(0,4);for(var j=Math.min(y,ty-3);j<=Math.max(y,ty+1);j++)yo+='<option'+(j===y?' selected':'')+'>'+j+'</option>';
     nav='<button class="ib" data-act="nav" data-d="-1" aria-label="Tháng trước">‹</button><select class="fld" id="selM" aria-label="Tháng">'+mo+'</select><select class="fld" id="selY" aria-label="Năm">'+yo+'</select><button class="ib" data-act="nav" data-d="1" aria-label="Tháng sau">›</button><button class="btn" data-act="today">Tháng này</button>'}
@@ -320,33 +340,42 @@ function renderView(){
   if(S.section==='thiet-lap'){el.innerHTML=S.admin?vSetup():'<div class="card empty"><h2>Chỉ quản trị mới chỉnh sửa thiết lập</h2><p>Danh sách lớp và học sinh do tài khoản quản trị quản lý.</p></div>';renderStaff();return}
   if(!cfg||!cfg.classes.length){el.innerHTML=vEmpty();return}
   var h='';
-  var fn=S.section==='si-so'?{ngay:vAttDay,thang:vAttMonth,nam:vAttYear}:{ngay:vMealDay,thang:vMealMonth,nam:vMealYear};
+  if(S.section==='lop'){el.innerHTML=vClasses();return}
+  var fn=S.section==='tong-quat'?{ngay:vAttDay,thang:vAttMonth,nam:vAttYear}:{ngay:vMealDay,thang:vMealMonth,nam:vMealYear};
   el.innerHTML=h+fn[S.period]()}
 function vEmpty(){return '<div class="card empty"><h2>Chưa có danh sách lớp</h2>'+(S.admin?'<p>Nhập các lớp và danh sách học sinh ở mục Thiết lập, sau đó giáo viên báo cáo sĩ số mỗi ngày.</p><div class="row"><a class="btn pri" href="#thiet-lap" style="text-decoration:none">Thiết lập lớp</a></div>':'<p>Nhờ tài khoản quản trị nhập danh sách lớp ở mục Thiết lập, rồi mở lại trang này.</p>')+'</div>'}
 var stat=function(k,v,s,cl){return '<div class="stat"><div class="k">'+k+'</div><div class="v '+(cl||'')+'">'+v+'</div>'+(s?'<div class="s">'+s+'</div>':'')+'</div>'};
 var zc=function(v){return v===0?' class="z"':''};
 
 /* ---------- Sĩ số: ngày ---------- */
+function rateCell(t){var r=t.size?t.present/t.size*100:0;return (t.size?'<span class="bar"><b style="width:'+r+'%"></b></span>':'')+pct(t.present,t.size)}
 function attRow(c,date){
   var x=cday(c,date);
-  return '<tr class="click" tabindex="0" data-act="open-class" data-cid="'+c.id+'"><td class="l"><b>'+esc(c.name)+'</b></td><td class="l hide-sm muted">'+(esc(c.teacher)||'—')+'</td>'+
-    '<td>'+x.size+'</td><td>'+(x.ok?x.present:'—')+'</td><td'+(x.ok?zc(x.absent.length):'')+'>'+(x.ok?x.absent.length:'—')+'</td>'+
-    '<td class="'+(x.p?'cp':'z')+'">'+(x.ok?x.p:'—')+'</td><td class="'+(x.k?'kp':'z')+'">'+(x.ok?x.k:'—')+'</td>'+
-    '<td class="l"><span class="chip'+(x.ok?' on':'')+'">'+(x.ok?'Đã báo cáo':'Chưa báo cáo')+'</span></td><td class="chev">›</td></tr>'}
-function sumRow(cl,label,t,span){
-  return '<tr class="'+cl+'"><td class="l" colspan="'+span+'">'+label+'</td><td>'+t.size+'</td><td>'+t.present+'</td><td>'+(t.p+t.k)+'</td><td>'+t.p+'</td><td>'+t.k+'</td><td class="l" colspan="2">'+t.n+'/'+t.tot+' lớp</td></tr>'}
+  return '<tr class="click" tabindex="0" data-act="view-class" data-cid="'+c.id+'"><td class="l"><b>'+esc(c.name)+'</b></td>'+
+    '<td>'+x.size+'</td><td>'+(x.ok?x.present:'—')+'</td><td class="'+(x.p?'cp':'z')+'">'+(x.ok?x.p:'—')+'</td><td class="'+(x.k?'kp':'z')+'">'+(x.ok?x.k:'—')+'</td>'+
+    '<td>'+(x.ok?rateCell(x):'—')+'</td><td class="l"><span class="chip'+(x.ok?' on':'')+'">'+(x.ok?'Đã báo cáo':'Chưa báo cáo')+'</span></td><td class="chev">›</td></tr>'}
+function sumRow(cl,label,t,list){
+  var all=list.reduce(function(a,c){return a+cday(c,S.date).size},0);
+  return '<tr class="'+cl+'"><td class="l">'+label+'</td><td>'+all+'</td><td>'+t.present+'</td><td>'+t.p+'</td><td>'+t.k+'</td><td>'+rateCell(t)+'</td><td class="l" colspan="2">'+t.n+'/'+t.tot+' lớp</td></tr>'}
 function vAttDay(){
-  var date=S.date,T=dayTotals(date),rows='';
+  var date=S.date,T=dayTotals(date),rows='',all=cls().reduce(function(a,c){return a+cday(c,date).size},0);
   groups().forEach(function(g){
     g[1].forEach(function(c){rows+=attRow(c,date)});
-    if(g[1].length>1)rows+=sumRow('sub','Cộng '+g[0].toLowerCase(),dayTotals(date,g[1]),2)});
-  rows+=sumRow('tot','Toàn trường',T,2);
-  return lockNote(date)+'<section class="card"><div class="stats">'+
-    stat('Sĩ số',num(T.size),'các lớp đã báo cáo')+stat('Có mặt',num(T.present),'')+
+    if(g[1].length>1)rows+=sumRow('sub','Cộng '+g[0].toLowerCase(),dayTotals(date,g[1]),g[1])});
+  rows+=sumRow('tot','Toàn trường',T,cls());
+  return '<section class="card"><div class="stats">'+
+    stat('Tổng học sinh',num(all),T.n<T.tot?'đã báo cáo '+T.size+' em':'')+stat('Có mặt',num(T.present),'')+
     stat('Vắng',num(T.p+T.k),'<span class="cp">có phép '+T.p+'</span> · <span class="kp">không phép '+T.k+'</span>')+
     stat('Chuyên cần',pct(T.present,T.size),'')+stat('Đã báo cáo',T.n+'/'+T.tot,'lớp')+'</div>'+
-    '<div class="tw"><table><thead><tr><th>Lớp</th><th class="l hide-sm">GVCN</th><th>Sĩ số</th><th>Có mặt</th><th>Vắng</th><th>Có phép</th><th>Không phép</th><th class="l">Trạng thái</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
-    '<div class="hint">Bấm vào một lớp để xem em nào nghỉ, lý do, và điểm danh.</div></section>'}
+    '<div class="tw"><table><thead><tr><th>Lớp</th><th>Sĩ số</th><th>Có mặt</th><th>Có phép</th><th>Không phép</th><th>Chuyên cần</th><th class="l">Trạng thái</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+    '<div class="hint">Bấm vào một lớp để xem em nào nghỉ và lý do. Có mặt, vắng và chuyên cần chỉ tính các lớp đã báo cáo.</div></section>'}
+
+/* ---------- Nhập lớp ---------- */
+function vClasses(){
+  var date=S.date;
+  return lockNote(date)+'<section class="card"><h2>Chọn lớp để '+(locked(date)?'xem':'nhập')+'</h2><div class="grid">'+sorted().map(function(c){
+    var x=cday(c,date),m=meal(date,c);
+    return '<button class="cc'+(x.ok?' on':'')+'" data-act="open-class" data-cid="'+c.id+'"><b>'+esc(c.name)+'</b><span>'+x.size+' học sinh'+(x.ok?' · vắng '+x.absent.length:'')+'</span><span>Trưa '+(isn(m.lunch)?m.lunch:'—')+' · Tối '+(isn(m.dinner)?m.dinner:'—')+'</span><span class="'+(x.ok?'ok':'cp')+'">'+(x.ok?'Đã báo cáo':'Chưa báo cáo')+'</span></button>'}).join('')+'</div></section>'}
 
 /* ---------- Sĩ số: tháng / năm ---------- */
 function classPeriodTable(prefix,kind){
@@ -367,30 +396,15 @@ function vAttYear(){
   return '<section class="card">'+periodStats(periodTotals(y),'trong năm '+y)+'<div class="tw"><table><thead><tr><th>Tháng</th><th>Ngày báo cáo</th><th>Vắng có phép</th><th>Vắng không phép</th><th>Chuyên cần</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'+classPeriodTable(y,'năm')}
 
 /* ---------- Bán trú ---------- */
-function mealRow(c,date){
-  var x=cday(c,date),m=meal(date,c),dis=locked(date)?' disabled':'';
-  return '<tr data-cid="'+c.id+'"><td class="l"><b>'+esc(c.name)+'</b></td><td>'+x.size+'</td><td>'+(x.ok?x.present:'—')+'</td>'+
-   '<td><input class="num'+(x.ok&&isn(m.lunch)&&m.lunch>x.present?' over':'')+'" type="number" min="0" inputmode="numeric" id="ml-'+c.id+'" data-act="meal" data-f="lunch" data-cid="'+c.id+'" value="'+(isn(m.lunch)?m.lunch:'')+'"'+dis+' aria-label="Ăn trưa lớp '+esc(c.name)+'"></td>'+
-   '<td><input class="num'+(x.ok&&isn(m.dinner)&&m.dinner>x.present?' over':'')+'" type="number" min="0" inputmode="numeric" id="md-'+c.id+'" data-act="meal" data-f="dinner" data-cid="'+c.id+'" value="'+(isn(m.dinner)?m.dinner:'')+'"'+dis+' aria-label="Ăn tối lớp '+esc(c.name)+'"></td></tr>'}
-function mealSumRow(cl,label,g){return '<tr class="'+cl+'"><td class="l" colspan="3">'+label+'</td><td data-sum="lunch" data-grp="'+g+'">0</td><td data-sum="dinner" data-grp="'+g+'">0</td></tr>'}
 function vMealDay(){
-  var date=S.date,rows='';
+  var date=S.date,rows='',tot=0,has=function(v){return isn(v)?num(v):'—'};
+  var size=function(list){return list.reduce(function(a,c){return a+cday(c,date).size},0)};
+  var sum=function(cl,label,list){var t=mealDay(date,list);return '<tr class="'+cl+'"><td class="l">'+label+'</td><td>'+num(size(list))+'</td><td>'+num(t.l)+'</td><td>'+num(t.d)+'</td></tr>'};
   groups().forEach(function(g){
-    g[1].forEach(function(c){rows+=mealRow(c,date)});
-    if(g[1].length>1)rows+=mealSumRow('sub','Cộng '+g[0].toLowerCase(),g[0])});
-  rows+=mealSumRow('tot','Toàn trường','*');
-  return lockNote(date)+'<section class="card"><div class="stats">'+
-    '<div class="stat"><div class="k">Ăn trưa</div><div class="v" data-sum="lunch" data-grp="*">0</div><div class="s">suất</div></div>'+
-    '<div class="stat"><div class="k">Ăn tối</div><div class="v" data-sum="dinner" data-grp="*">0</div><div class="s">suất</div></div>'+
-    '<div class="stat"><div class="k">Cộng cả ngày</div><div class="v" data-sum="both" data-grp="*">0</div><div class="s">suất</div></div></div>'+
-    '<div class="cardbar"><span class="muted" style="font-size:13px">Nhập số học sinh bán trú của từng lớp. Ô đỏ là số suất lớn hơn số em có mặt.</span><button class="btn" data-act="copy-meal"'+(locked(date)?' disabled':'')+'>Lấy số liệu ngày trước</button></div>'+
-    '<div class="tw"><table><thead><tr><th>Lớp</th><th>Sĩ số</th><th>Có mặt</th><th>Ăn trưa</th><th>Ăn tối</th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'}
-function refreshMealSums(){
-  var g=groups(),date=S.date;
-  document.querySelectorAll('[data-sum]').forEach(function(el){
-    var list=el.dataset.grp==='*'?cls():(g.filter(function(x){return x[0]===el.dataset.grp})[0]||[0,[]])[1];
-    var t=mealDay(date,list),v=el.dataset.sum==='lunch'?t.l:el.dataset.sum==='dinner'?t.d:t.l+t.d;
-    el.textContent=num(v)})}
+    g[1].forEach(function(c){var m=meal(date,c);rows+='<tr><td class="l"><b>'+esc(c.name)+'</b></td><td>'+cday(c,date).size+'</td><td>'+has(m.lunch)+'</td><td>'+has(m.dinner)+'</td></tr>'});
+    if(g[1].length>1)rows+=sum('sub','Cộng '+g[0].toLowerCase(),g[1])});
+  rows+=sum('tot','Toàn trường',cls());
+  return '<section class="card"><h2>Báo ăn ngày '+dmy(date)+'</h2><div class="sub">Số liệu nhập ở mục Nhập lớp.</div><div class="tw"><table><thead><tr><th>Lớp</th><th>Sĩ số</th><th>Ăn trưa</th><th>Ăn tối</th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'}
 function mealClassTable(prefix,kind){
   var rows='',tl=0,td=0;
   sorted().forEach(function(c){var t=mealClass(c,prefix);tl+=t.l;td+=t.d;
@@ -438,8 +452,21 @@ function closeDrawer(){S.drawer=null;$('#scrim').hidden=true;$('#drawer').hidden
 function renderDrawer(focusId){
   var D=S.drawer,c=cls().filter(function(x){return x.id===D.cid})[0];
   if(!c){closeDrawer();return}
-  $('#drawer').innerHTML=D.kind==='hist'?histHTML(c,D.prefix):dayHTML(c);
-  if(focusId){var f=document.getElementById(focusId);if(f)f.focus()}}
+  var box=$('#drawer'),act=document.activeElement,keep=!focusId&&act&&box.contains(act)?act:null,kid=keep&&keep.id,kval=keep&&keep.value,db0=box.querySelector('.db'),top=db0?db0.scrollTop:0;
+  box.innerHTML=D.kind==='hist'?histHTML(c,D.prefix):D.kind==='view'?viewHTML(c):dayHTML(c);
+  var db1=box.querySelector('.db');if(db1)db1.scrollTop=top;
+  var f=document.getElementById(focusId||kid);if(f){if(kid==='freeName')f.value=kval;f.focus()}}
+function mealBox(c,date){
+  var x=cday(c,date),m=meal(date,c),dis=locked(date)?' disabled':'';
+  var inp=function(f,label){return '<label>'+label+'<input class="num'+(x.ok&&isn(m[f])&&m[f]>x.present?' over':'')+'" type="number" min="0" inputmode="numeric" id="m-'+f+'" data-act="meal" data-f="'+f+'" data-cid="'+c.id+'" value="'+(isn(m[f])?m[f]:'')+'"'+dis+'></label>'};
+  return '<div class="meals">'+inp('lunch','Số HS ăn trưa')+inp('dinner','Số HS ăn tối')+'<button class="btn sm" data-act="copy-meal" data-cid="'+c.id+'"'+dis+'>Lấy số ngày trước</button></div>'}
+function viewHTML(c){
+  var date=S.date,x=cday(c,date);
+  var body=!x.ok?'<p class="muted">Lớp chưa báo cáo ngày này.</p>':!x.absent.length?'<p class="muted">Cả lớp có mặt đủ.</p>':x.absent.map(function(e){
+    return '<div class="stu"><div class="stu-main"><span class="nm"><b>'+esc(e.name)+'</b></span><span class="'+(e.kind==='K'?'kp':'cp')+'">'+(e.kind==='K'?'Không phép':'Có phép')+'</span></div><div class="reasonline">Lý do: '+(esc(e.reason)||'chưa ghi')+'</div></div>'}).join('');
+  return '<div class="dh"><div><h2>Lớp '+esc(c.name)+'</h2><div class="sm">'+(c.teacher?'GVCN '+esc(c.teacher)+' · ':'')+dmy(date)+'</div></div><button class="ib x" data-act="close-drawer" aria-label="Đóng">×</button></div>'+
+   '<div class="db"><div class="mini"><div><b>'+x.size+'</b><span>Sĩ số</span></div><div><b>'+(x.ok?x.present:'—')+'</b><span>Có mặt</span></div><div><b class="cp">'+x.p+'</b><span>Có phép</span></div><div><b class="kp">'+x.k+'</b><span>Không phép</span></div></div>'+body+'</div>'+
+   '<div class="df"><span></span>'+(locked(date)?'<span>Đã khóa</span>':'<button class="btn pri" data-act="open-class" data-cid="'+c.id+'">Nhập / sửa lớp này</button>')+'</div>'}
 function absRow(e,idx,dis){dis=dis||'';
   return '<div class="stu abs'+(e.kind==='K'?'':' p')+'"><div class="stu-main"><span class="nm">'+(idx?'<span class="idx">'+idx+'</span>':'')+'<b>'+esc(e.name)+'</b></span><button class="lnk" data-act="unmark" data-sid="'+e.sid+'"'+dis+'>Có mặt</button></div>'+
    '<div class="stu-sub"><select id="k-'+e.sid+'" data-act="kind" data-sid="'+e.sid+'" aria-label="Loại nghỉ"'+dis+'><option value="P"'+(e.kind!=='K'?' selected':'')+'>Có phép</option><option value="K"'+(e.kind==='K'?' selected':'')+'>Không phép</option></select>'+
@@ -459,7 +486,7 @@ function dayHTML(c){
   var free=!c.students.length&&!lk?'<div class="free"><input id="freeName" type="text" placeholder="Họ tên em vắng" maxlength="60"><button class="btn" data-act="add-free">Thêm</button></div>':'';
   var at=x.at?new Date(x.at):null;
   return '<div class="dh"><div><h2>Lớp '+esc(c.name)+'</h2><div class="sm">'+(c.teacher?'GVCN '+esc(c.teacher)+' · ':'')+WDL[parse(date).getDay()]+', '+dmy(date)+'</div></div><button class="ib x" data-act="close-drawer" aria-label="Đóng">×</button></div>'+
-   '<div class="db"><div class="mini"><div><b>'+x.size+'</b><span>Sĩ số</span></div><div><b>'+(x.ok?x.present:'—')+'</b><span>Có mặt</span></div><div><b class="cp">'+x.p+'</b><span>Vắng có phép</span></div><div><b class="kp">'+x.k+'</b><span>Vắng không phép</span></div></div>'+
+   '<div class="db">'+mealBox(c,date)+'<div class="mini"><div><b>'+x.size+'</b><span>Sĩ số</span></div><div><b>'+(x.ok?x.present:'—')+'</b><span>Có mặt</span></div><div><b class="cp">'+x.p+'</b><span>Vắng có phép</span></div><div><b class="kp">'+x.k+'</b><span>Vắng không phép</span></div></div>'+
    '<div class="seg dtabs" role="group"><button data-act="dtab" data-v="absent" aria-pressed="'+(D.tab!=='roll')+'">Danh sách vắng ('+abs.length+')</button><button data-act="dtab" data-v="roll" aria-pressed="'+(D.tab==='roll')+'">Điểm danh cả lớp</button></div>'+free+body+'</div>'+
    '<div class="df"><span>'+(x.ok?'<span class="chip on">Đã báo cáo'+(at?' · cập nhật '+pad(at.getHours())+':'+pad(at.getMinutes()):'')+'</span>':'<span class="chip">Chưa báo cáo</span>')+'</span>'+(x.ok||lk?(lk?'<span>Đã khóa</span>':''):'<button class="btn pri" data-act="confirm-att">Xác nhận báo cáo</button>')+'</div>'}
 function histHTML(c,prefix){
@@ -479,11 +506,12 @@ function findClass(id){return cls().filter(function(c){return c.id===id})[0]}
 document.addEventListener('click',function(ev){
   var t=ev.target.closest('[data-act]');if(!t)return;var a=t.dataset.act,D=S.drawer;
   if(a==='period'){S.period=t.dataset.v;S.armed=null;renderToolbar();renderView()}
-  else if(a==='nav'){var n=+t.dataset.d;S.date=S.period==='ngay'?addDays(S.date,n):S.period==='thang'?addMonths(S.date,n):addMonths(S.date,12*n);renderToolbar();renderView()}
+  else if(a==='nav'){var n=+t.dataset.d;var per=S.section==='lop'?'ngay':S.period;S.date=per==='ngay'?addDays(S.date,n):per==='thang'?addMonths(S.date,n):addMonths(S.date,12*n);renderToolbar();renderView()}
   else if(a==='today'){S.date=S.today;renderToolbar();renderView()}
   else if(a==='goto-day'){S.date=t.dataset.date;S.period='ngay';renderToolbar();renderView();window.scrollTo(0,0)}
   else if(a==='goto-month'){S.date=t.dataset.month+'-01';S.period='thang';renderToolbar();renderView();window.scrollTo(0,0)}
-  else if(a==='open-class'){openDrawer({kind:'day',cid:t.dataset.cid,tab:'absent'})}
+  else if(a==='open-class'){openDrawer({kind:'day',cid:t.dataset.cid,tab:'roll'})}
+  else if(a==='view-class'){openDrawer({kind:'view',cid:t.dataset.cid})}
   else if(a==='open-hist'){openDrawer({kind:'hist',cid:t.dataset.cid,prefix:t.dataset.prefix})}
   else if(a==='close-drawer'){closeDrawer()}
   else if(a==='dtab'){D.tab=t.dataset.v;renderDrawer()}
@@ -493,8 +521,8 @@ document.addEventListener('click',function(ev){
   else if(a==='unmark'){if(locked(S.date))return;var c2=findClass(D.cid),at2=attOf(S.date,c2);at2.absent=at2.absent.filter(function(e){return e.sid!==t.dataset.sid});touch(S.date,c2);renderDrawer();renderView()}
   else if(a==='confirm-att'){if(locked(S.date))return;touch(S.date,findClass(D.cid));renderDrawer();renderView()}
   else if(a==='add-free'){if(locked(S.date))return;var inp=$('#freeName'),nm=inp&&inp.value.trim();if(nm){var c3=findClass(D.cid),sid=uid('x');attOf(S.date,c3).absent.push({sid:sid,name:nm,kind:'P',reason:''});touch(S.date,c3);renderDrawer('r-'+sid);renderView()}}
-  else if(a==='copy-meal'){if(locked(S.date))return;var prev=Object.keys(days).filter(function(d){return d<S.date&&mealDay(d).n>0}).sort().pop();
-    if(prev){var dd=dayRef(S.date);dd.meal=clone(days[prev].meal||{});queueDay(S.date);renderView();refreshMealSums()}}
+  else if(a==='copy-meal'){if(locked(S.date))return;var id=t.dataset.cid,prev=Object.keys(days).filter(function(d){var m=days[d].meal&&days[d].meal[id];return d<S.date&&m&&(isn(m.lunch)||isn(m.dinner))}).sort().pop();
+    if(prev){dayRef(S.date).meal[id]=clone(days[prev].meal[id]);queuePart(S.date,'meal',id);renderDrawer();renderView()}}
   else if(a==='add-class'){ensureCfg();var k={id:uid('c'),name:'',teacher:'',size:0,students:[]};cfg.classes.push(k);S.justAdded=k.id;queueCfg();renderHead();renderView();var f=document.getElementById('nm-'+k.id);if(f)f.focus()}
   else if(a==='del-class'){var key='del'+t.dataset.cid;if(S.armed!==key){S.armed=key;renderView();return}
     cfg.classes=cfg.classes.filter(function(c){return c.id!==t.dataset.cid});S.armed=null;queueCfg();renderView()}
@@ -518,7 +546,7 @@ document.addEventListener('input',function(ev){
   else if(a==='meal'){var c2=findClass(t.dataset.cid),d=dayRef(S.date),m=d.meal[c2.id]||(d.meal[c2.id]={}),v=t.value===''?null:Math.max(0,Math.floor(+t.value));
     if(v===null)delete m[t.dataset.f];else m[t.dataset.f]=v;
     var x=cday(c2,S.date);t.classList.toggle('over',x.ok&&v!==null&&v>x.present);
-    queueDay(S.date);refreshMealSums()}});
+    queuePart(S.date,'meal',c2.id);renderView()}});
 document.addEventListener('change',function(ev){
   var t=ev.target,a=t.dataset&&t.dataset.act;
   if(t.id==='restoreFile'){readRestore(t.files&&t.files[0]);t.value='';return}
@@ -539,9 +567,11 @@ document.addEventListener('change',function(ev){
     if(k){var cn=document.getElementById('cnt-'+k.id);if(cn)cn.textContent=csize(k)+' học sinh'}
     queueCfg();renderHead()}});
 window.addEventListener('hashchange',route);
-document.addEventListener('visibilitychange',function(){if(document.hidden)flushAll();else if(ymd(new Date())!==S.today){S.today=ymd(new Date());renderAll()}});
+function checkDay(){var t=vnToday();if(t===S.today)return;if(S.date===S.today)S.date=t;S.today=t;renderAll()}
+document.addEventListener('visibilitychange',function(){if(document.hidden)flushAll();else checkDay()});
+setInterval(checkDay,30000);
 window.addEventListener('pagehide',flushAll);
-function route(){var h=location.hash.slice(1);S.section=['si-so','ban-tru','thiet-lap'].indexOf(h)>=0?h:'si-so';S.armed=null;if(S.drawer){S.drawer=null;$('#scrim').hidden=true;$('#drawer').hidden=true}renderAll()}
+function route(){var h=location.hash.slice(1);S.section=['tong-quat','lop','ban-tru','thiet-lap'].indexOf(h)>=0?h:'tong-quat';S.armed=null;if(S.drawer){S.drawer=null;$('#scrim').hidden=true;$('#drawer').hidden=true}renderAll()}
 
 /* ---------- đăng nhập và khởi động ---------- */
 function gateHTML(){
@@ -567,30 +597,30 @@ function stopStore(){
   if(store){store.stop();store=null}
   cfg=null;days={};S.loaded=false;S.staff=[];S.drawer=null;$('#scrim').hidden=true;$('#drawer').hidden=true;
   Object.keys(writers).forEach(function(k){delete writers[k]});cfgW.dirty=false}
-function staffRole(email){return getDoc(doc(db,'staff',email)).then(function(sn){return sn.exists()?(sn.data().role==='admin'?'admin':'teacher'):null})}
+function staffRole(email){return getDoc(doc(db,'staff',email)).then(function(sn){return sn.exists()?'teacher':null})}
 onAuthStateChanged(auth,async function(u){
   if(!u){me=null;stopStore();S.gate='login';S.admin=false;renderAll();refreshStatus();return}
   var email=(u.email||'').toLowerCase();me={email:email,name:u.displayName||''};
   S.gate='init';renderAll();
   var role=null;
-  try{role=ROOT_ADMINS.indexOf(email)>=0?'admin':await staffRole(email)}catch(e){role=null}
+  try{role=email===ADMIN?'admin':await staffRole(email)}catch(e){role=null}
   if(!role){stopStore();S.gate='denied';S.admin=false;renderAll();return}
   S.admin=role==='admin';S.gate='ok';
   startStore();renderAll()});
 
 /* ---------- tài khoản được phép, sao lưu ---------- */
 function staffCard(){
-  return '<section class="card"><h2>Tài khoản được phép</h2><div class="sub">Email Google của người được vào sổ. Giáo viên chỉ nhập được từ hôm nay trở đi. Quản trị sửa được mọi thứ.</div>'+
-   '<div class="form"><label class="f">Email Gmail<input id="stEmail" type="email" placeholder="ten@gmail.com"></label><label class="f">Quyền<select class="fld" id="stRole"><option value="teacher">Giáo viên</option><option value="admin">Quản trị</option></select></label><div style="display:flex;align-items:flex-end"><button class="btn pri" data-act="add-staff">Thêm</button></div></div><div id="stMsg"></div><div id="staffList"></div></section>'}
+  return '<section class="card"><h2>Tài khoản giáo viên</h2><div class="sub">Email Google của giáo viên được vào sổ để nhập lớp. Giáo viên không sửa được thiết lập và không sửa được ngày đã qua.</div>'+
+   '<div class="form"><label class="f">Email Gmail<input id="stEmail" type="email" placeholder="ten@gmail.com"></label><div style="display:flex;align-items:flex-end"><button class="btn pri" data-act="add-staff">Thêm giáo viên</button></div></div><div id="stMsg"></div><div id="staffList"></div></section>'}
 function renderStaff(){
   var el=$('#staffList');if(!el)return;
-  var rows=ROOT_ADMINS.map(function(r){return '<div class="srow"><span class="nm">'+esc(r)+'</span><span class="muted">Chủ sổ</span><span></span></div>'});
-  S.staff.filter(function(x){return ROOT_ADMINS.indexOf(x.email)<0}).sort(function(a,b){return a.email.localeCompare(b.email)}).forEach(function(x){
-    rows.push('<div class="srow"><span class="nm">'+esc(x.email)+'</span><span class="muted">'+(x.role==='admin'?'Quản trị':'Giáo viên')+'</span><button class="btn sm danger" data-act="del-staff" data-email="'+esc(x.email)+'">'+(S.armed==='st'+x.email?'Bấm lần nữa để xóa':'Xóa')+'</button></div>')});
+  var rows=['<div class="srow"><span class="nm">'+esc(ADMIN)+'</span><span class="muted">Quản trị</span><span></span></div>'];
+  S.staff.filter(function(x){return x.email!==ADMIN}).sort(function(a,b){return a.email.localeCompare(b.email)}).forEach(function(x){
+    rows.push('<div class="srow"><span class="nm">'+esc(x.email)+'</span><span class="muted">Giáo viên</span><button class="btn sm danger" data-act="del-staff" data-email="'+esc(x.email)+'">'+(S.armed==='st'+x.email?'Bấm lần nữa để xóa':'Xóa')+'</button></div>')});
   el.innerHTML=rows.join('')}
 function say(id,t){var el=$(id);if(el)el.textContent=t}
 function addStaff(){
-  var em=($('#stEmail').value||'').trim().toLowerCase(),role=$('#stRole').value;
+  var em=($('#stEmail').value||'').trim().toLowerCase(),role='teacher';
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){say('#stMsg','Email chưa đúng định dạng.');return}
   say('#stMsg','');
   store.setStaff(em,{role:role,addedBy:me.email}).then(function(){$('#stEmail').value=''}).catch(onError)}
