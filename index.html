@@ -192,6 +192,7 @@ tr.tot td{font-weight:600;background:var(--accent-weak);border-top:0}
 .sitebar button{white-space:nowrap;padding:7px 14px;border-radius:20px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-weight:500}
 .sitebar button[aria-pressed="true"]{background:var(--accent-weak);border-color:var(--accent);color:var(--ink)}
 .brand .yr{font-size:14px}.brand .yr:empty{display:none}.brand .sy{color:var(--accent);font-weight:600}
+@media (max-width:640px){.top{justify-content:center}.brand{flex:1 0 100%;text-align:center}.school{font-size:min(17px,4.3vw);white-space:nowrap}}
 </style>
 </head>
 <body>
@@ -362,7 +363,7 @@ function onError(e){lastErr=e;refreshStatus()}
 function renderAll(){renderHead();renderToolbar();renderView();if(S.drawer&&S.drawer.kind!=='report')renderDrawer()}
 function renderHead(){
   $('#schoolName').textContent=(cfg&&cfg.name)||'Sĩ số và bán trú';
-  $('#who').textContent=S.admin?me.email:'';$('#outBtn').hidden=!S.admin;$('#inBtn').hidden=S.admin||(S.gate!=='ok'&&!S.gateErr);
+  $('#who').textContent=S.admin?me.email:'';$('#outBtn').hidden=!S.admin;$('#inBtn').hidden=S.admin||!!urlCode||(S.gate!=='ok'&&!S.gateErr);
   $('#setupTab').hidden=!S.admin;
   var p=curSite();$('#yearLine').textContent=sites().length?(p===null?'Tất cả phân hiệu':siteName(p)):'';
   $('#syLine').textContent=cfg&&cfg.year?'Năm học '+cfg.year:'';
@@ -689,7 +690,7 @@ var SKEY=CKEY+'.ph';
 var lsSite=function(){try{return localStorage.getItem(SKEY)||''}catch(e){return ''}};
 function gateHTML(){
   var err=S.gateErr?'<p class="gateerr">'+esc(S.gateErr)+'</p>':'';
-  if(S.gate==='code')return '<div class="card empty"><h2>Nhập mã của trường</h2><p>Mở đường link nhà trường gửi, hoặc nhập mã vào ô dưới.</p><div class="row"><input class="fld" id="codeIn" autocomplete="off" aria-label="Mã trường" placeholder="Mã hoặc dán link"><button class="btn pri" data-act="use-code">Vào sổ</button></div>'+err+'<p style="margin:18px 0 0"><button class="lnk" data-act="signin">Quản trị đăng nhập</button></p></div>';
+  if(S.gate==='code')return '<div class="card empty"><h2>Nhập mã của trường</h2><p>Mở đường link nhà trường gửi, hoặc nhập mã vào ô dưới.</p><div class="row"><input class="fld" id="codeIn" autocomplete="off" aria-label="Mã trường" placeholder="Mã hoặc dán link"><button class="btn pri" data-act="use-code">Vào sổ</button></div>'+err+''+(urlCode?'':'<p style="margin:18px 0 0"><button class="lnk" data-act="signin">Quản trị đăng nhập</button></p>')+'</div>';
   if(S.gateErr)return '<div class="card empty"><h2>Chưa mở được sổ</h2><p>'+esc(S.gateErr)+'</p><div class="row"><button class="btn pri" data-act="reload">Thử lại</button></div></div>';
   return '<div class="card empty"><p>Đang mở sổ…</p></div>'}
 async function signIn(){
