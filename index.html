@@ -188,6 +188,10 @@ tr.tot td{font-weight:600;background:var(--accent-weak);border-top:0}
 .parts{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-bottom:4px}
 .parts button{padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--muted);font-size:16px;font-weight:600}
 .parts button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.sitebar{display:flex;gap:6px;width:100%;overflow-x:auto;padding-bottom:2px}
+.sitebar button{white-space:nowrap;padding:7px 14px;border-radius:20px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-weight:500}
+.sitebar button[aria-pressed="true"]{background:var(--accent-weak);border-color:var(--accent);color:var(--ink)}
+.brand .yr{font-size:14px}
 </style>
 </head>
 <body>
@@ -242,13 +246,17 @@ var uid=function(p){return p+Date.now().toString(36)+Math.random().toString(36).
 function vnToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}
 var BUOI=[['s','Sáng','att'],['c','Chiều','att2']];
 var vnBuoi=function(){return +new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',hourCycle:'h23'}).format(new Date())<12?'s':'c'};
-var S={buoi:vnBuoi(),section:'buoi',part:'ss',mode:'nhap',period:'ngay',date:vnToday(),today:vnToday(),loaded:false,drawer:null,justAdded:null,armed:null,admin:false,gate:'init',gateErr:'',staff:[],restore:null};
+var S={buoi:vnBuoi(),section:'buoi',site:'',view:'all',part:'ss',mode:'nhap',period:'ngay',date:vnToday(),today:vnToday(),loaded:false,drawer:null,justAdded:null,armed:null,admin:false,gate:'init',gateErr:'',staff:[],restore:null};
 var locked=function(date){return date<S.today&&!S.admin};
 var lockNote=function(date){return locked(date)?'<div class="note"><span>Ngày này đã qua nên đã khóa. Chỉ tài khoản quản trị mới sửa được.</span></div>':''};
 var cfg=null, days={}, store=null, lastErr=null, savedAt=null;
 
 /* ---------- dữ liệu ---------- */
-var cls=function(){return cfg?cfg.classes:[]};
+var sites=function(){return (cfg&&cfg.sites)||[]};
+var siteName=function(id){if(!id)return (cfg&&cfg.mainName)||'Trường chính';var x=sites().filter(function(p){return p.id===id})[0];return x?x.name||'Phân hiệu mới':''};
+/* phân hiệu đang hiển thị; null là tất cả */
+var curSite=function(){if(!S.admin)return S.site;return S.section==='thiet-lap'||S.view==='all'?null:S.view};
+var cls=function(){if(!cfg)return [];var p=curSite();return p===null?cfg.classes:cfg.classes.filter(function(c){return (c.site||'')===p})};
 var csize=function(c){return c.students.length||(+c.size||0)};
 var hasBt=function(c){return typeof c.bt==='number'};
 var tenLop=function(c){return 'Lớp '+c.name.replace(/^\s*lớp\s*/i,'')};
@@ -296,7 +304,9 @@ function fbStore(){
     delDay:function(id){return deleteDoc(doc(db,'days',id))},
     delPart:function(id,keys){var o={};keys.forEach(function(k){o[k]=deleteField()});return setDoc(doc(db,'days',id),o,{merge:true})},
     getCode:function(){return getDoc(doc(db,'config','secret')).then(function(sn){return sn.exists()?sn.data().code:''})},
-    setCode:function(c){return setDoc(doc(db,'config','secret'),{code:c})},
+    setCode:function(c){return setDoc(doc(db,'config','secret'),{code:c},{merge:true})},
+    setSiteCode:function(id,c){var o={sites:{}};o.sites[id]=c;return setDoc(doc(db,'config','secret'),o,{merge:true})},
+    getSecret:function(){return getDoc(doc(db,'config','secret')).then(function(sn){return sn.exists()?sn.data():{}})},
     setArchive:function(id,v){return setDoc(doc(db,'archives',id),clone(v))},
     listArchives:function(){return getDocs(collection(db,'archives')).then(function(sn){var a=[];sn.forEach(function(d){a.push({id:d.id,data:d.data()})});return a})}};
   return api}
@@ -338,7 +348,7 @@ var loadTimer=null;
 function onConfig(c,confirmed){
   if(cfgW.dirty||cfgW.busy)return;
   if(c||confirmed){cfg=c?normCfg(c):null;S.loaded=true;clearTimeout(loadTimer);renderAll()}}
-function normCfg(c){c.classes=(c.classes||[]).map(function(k){k.students=k.students||[];k.teacher=k.teacher||'';return k});return c}
+function normCfg(c){c.sites=c.sites||[];c.classes=(c.classes||[]).map(function(k){k.students=k.students||[];k.teacher=k.teacher||'';return k});return c}
 function onDays(list){
   list.forEach(function(ch){
     var mine=Object.keys(writers).map(function(k){return writers[k]}).filter(function(w){return w.date===ch.id&&(w.dirty||w.busy)});
@@ -354,7 +364,7 @@ function renderHead(){
   $('#schoolName').textContent=(cfg&&cfg.name)||'Sĩ số và bán trú';
   $('#who').textContent=S.admin?me.email:'';$('#outBtn').hidden=!S.admin;$('#inBtn').hidden=S.admin||(S.gate!=='ok'&&!S.gateErr);
   $('#setupTab').hidden=!S.admin;
-  $('#yearLine').textContent=cfg&&cfg.year?'Năm học '+cfg.year:'';
+  var p=curSite();$('#yearLine').textContent=sites().length?(p===null?'Tất cả phân hiệu':siteName(p)):(cfg&&cfg.year?'Năm học '+cfg.year:'');
   document.querySelectorAll('.tabs a').forEach(function(a){if(a.dataset.tab===(S.section==='thiet-lap'?'thiet-lap':S.buoi==='c'?'chieu':'sang'))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
 function renderToolbar(){
   var el=$('#toolbar');
@@ -373,7 +383,8 @@ function renderToolbar(){
     nav='<button class="ib" data-act="nav" data-d="-1" aria-label="Năm trước">‹</button><select class="fld" id="selY" aria-label="Năm">'+yo2+'</select><button class="ib" data-act="nav" data-d="1" aria-label="Năm sau">›</button><button class="btn" data-act="today">Năm nay</button>'}
   var modes=[['nhap','Báo cáo'],['tq','Tổng quát']].map(function(p){return '<button data-act="mode" data-v="'+p[0]+'" aria-pressed="'+(S.mode===p[0])+'">'+p[1]+'</button>'}).join('');
   var parts='<div class="parts" role="group" aria-label="Mảng">'+[['ss','Sĩ số'],['bt','Ăn bán trú']].map(function(p){return '<button data-act="part" data-v="'+p[0]+'" aria-pressed="'+(S.part===p[0])+'">'+p[1]+'</button>'}).join('')+'</div>';
-  el.innerHTML=parts+'<div class="seg" role="group" aria-label="Phần">'+modes+'</div><div class="seg" role="group" aria-label="Xem theo"'+(S.mode==='nhap'?' hidden':'')+'>'+seg+'</div><div class="datenav">'+nav+'</div>'}
+  var tabs=S.admin&&sites().length?'<div class="sitebar" role="group" aria-label="Phân hiệu">'+[{id:'all',name:'Tất cả'},{id:'',name:siteName('')}].concat(sites()).map(function(p){return '<button data-act="site" data-v="'+p.id+'" aria-pressed="'+(S.view===p.id)+'">'+esc(p.id&&p.id!=='all'?siteName(p.id):p.name)+'</button>'}).join('')+'</div>':'';
+  el.innerHTML=tabs+parts+'<div class="seg" role="group" aria-label="Phần">'+modes+'</div><div class="seg" role="group" aria-label="Xem theo"'+(S.mode==='nhap'?' hidden':'')+'>'+seg+'</div><div class="datenav">'+nav+'</div>'}
 function renderView(){
   var el=$('#view');
   if(S.gate!=='ok'){el.innerHTML=gateHTML();return}
@@ -381,6 +392,7 @@ function renderView(){
   if(!S.loaded){el.innerHTML='<div class="card empty"><p>Đang mở sổ…</p></div>';return}
   if(S.section==='thiet-lap'){el.innerHTML=S.admin?vSetup():'<div class="card empty"><h2>Chỉ quản trị mới chỉnh sửa thiết lập</h2><p>Danh sách lớp và học sinh do tài khoản quản trị quản lý.</p></div>';if(S.admin){loadCode();renderArchives()}return}
   if(!cfg||!cfg.classes.length){el.innerHTML=vEmpty();return}
+  if(!cls().length){el.innerHTML='<div class="card empty"><p>Chưa có lớp nào ở đây.</p></div>';return}
   var h='';
   if(S.mode==='nhap'){el.innerHTML=vClasses();return}
   var bt=S.part==='bt';
@@ -416,7 +428,7 @@ function vDay(){
     var gl=g[1].filter(function(c){return list.indexOf(c)>=0});
     gl.forEach(function(c){var v=cur(c,date);rows+='<tr class="click" tabindex="0" data-act="view-class" data-cid="'+c.id+'"><td class="l"><b>'+esc(c.name)+'</b></td><td>'+frac(v.a,v.b)+'</td><td class="chev">›</td></tr>'});
     if(gl.length>1)rows+='<tr class="sub"><td class="l">Cộng '+g[0].toLowerCase()+'</td><td>'+tfrac(sumDay(gl,date))+'</td><td></td></tr>'});
-  rows+='<tr class="tot"><td class="l">Toàn trường</td><td>'+tfrac(T)+'</td><td></td></tr>';
+  rows+='<tr class="tot"><td class="l">'+(curSite()===null?'Toàn trường':'Tổng cộng')+'</td><td>'+tfrac(T)+'</td><td></td></tr>';
   return '<section class="card"><div class="stats">'+stat(bt?'Bán trú '+mname():'Sĩ số có mặt',T.n?T.a+'/'+T.b:'—/'+T.all,'')+stat('Lớp đã báo',T.n+'/'+list.length,'')+'</div>'+
     '<div class="tw"><table><thead><tr><th>Lớp</th><th>'+label+'</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'}
 
@@ -472,18 +484,22 @@ function vMealYear(){
 function vSetup(){
   var c=cfg||{name:'',year:'',classes:[]};
   var list=c.classes.slice().sort(function(a,b){return a.name.localeCompare(b.name,'vi',{numeric:true})}).map(function(k){
-    return '<details class="cl"'+(S.justAdded===k.id?' open':'')+'><summary><b id="sum-'+k.id+'">'+(esc(k.name)||'Lớp mới')+'</b><span class="muted" id="cnt-'+k.id+'">'+csize(k)+' học sinh</span></summary><div class="body">'+
+    return '<details class="cl"'+(S.justAdded===k.id?' open':'')+'><summary><b id="sum-'+k.id+'">'+(esc(k.name)||'Lớp mới')+'</b><span class="muted" id="cnt-'+k.id+'">'+csize(k)+' học sinh</span>'+(sites().length?'<span class="muted" id="at-'+k.id+'"> · '+esc(siteName(k.site))+'</span>':'')+'</summary><div class="body">'+
       '<div class="form" style="padding:0 0 10px">'+
+      (sites().length?'<label class="f">Thuộc<select class="fld" id="st-'+k.id+'" data-act="cfg" data-f="site" data-cid="'+k.id+'">'+[{id:''}].concat(sites()).map(function(p){return '<option value="'+p.id+'"'+((k.site||'')===p.id?' selected':'')+'>'+esc(siteName(p.id))+'</option>'}).join('')+'</select></label>':'')+
       '<label class="f">Tên lớp<input id="nm-'+k.id+'" data-act="cfg" data-f="name" data-cid="'+k.id+'" value="'+esc(k.name)+'" placeholder="Ví dụ 5A3"></label>'+
       '<label class="f">Giáo viên chủ nhiệm<input id="tc-'+k.id+'" data-act="cfg" data-f="teacher" data-cid="'+k.id+'" value="'+esc(k.teacher)+'"></label>'+
       '<label class="f">Sĩ số nếu chưa nhập danh sách<input id="sz-'+k.id+'" type="number" min="0" data-act="cfg" data-f="size" data-cid="'+k.id+'" value="'+(k.size||'')+'"></label>'+
       '<label class="f">Số học sinh bán trú (để trống nếu không có)<input id="bt-'+k.id+'" type="number" min="0" inputmode="numeric" data-act="cfg" data-f="bt" data-cid="'+k.id+'" value="'+(hasBt(k)?k.bt:'')+'"></label></div>'+
       '<label class="f">Danh sách học sinh (mỗi dòng một em)<textarea id="ta-'+k.id+'" data-act="cfg" data-f="students" data-cid="'+k.id+'">'+esc(k.students.map(function(s){return s.name}).join('\n'))+'</textarea></label>'+
       '<div class="clrow"><span></span><button class="btn sm danger" data-act="del-class" data-cid="'+k.id+'">'+(S.armed==='del'+k.id?'Bấm lần nữa để xóa lớp':'Xóa lớp')+'</button></div></div></details>'}).join('');
-  return '<section class="card"><h2>Thông tin chung</h2><div class="form"><label class="f">Tên trường<input id="sName" data-act="cfg" data-f="school" value="'+esc(c.name)+'" placeholder="Trường Tiểu học …"></label><label class="f">Năm học<input id="sYear" data-act="cfg" data-f="year" value="'+esc(c.year)+'" placeholder="2026-2027"></label></div></section>'+
+  return '<section class="card"><h2>Thông tin chung</h2><div class="form"><label class="f">Tên trường<input id="sName" data-act="cfg" data-f="school" value="'+esc(c.name)+'" placeholder="Trường Tiểu học …"></label><label class="f">Năm học<input id="sYear" data-act="cfg" data-f="year" value="'+esc(c.year)+'" placeholder="2026-2027"></label></div></section>'+siteCard()+
    '<section class="card"><div class="cardbar"><div><h2 style="padding:0">Các lớp</h2></div><button class="btn pri" data-act="add-class">Thêm lớp</button></div>'+
    (list||'<div class="hint">Chưa có lớp nào. Bấm Thêm lớp để bắt đầu.</div>')+'</section>'+
    codeCard()+deleteCard()+archiveCard()+backupCard()}
+function siteCard(){
+  var row=function(id,val){return '<div class="srow"><input class="fld" id="pn-'+(id||'main')+'" data-act="cfg" data-f="sitename" data-sid="'+id+'" value="'+esc(val)+'" aria-label="Tên phân hiệu" placeholder="Ví dụ Phân hiệu Huổi Lèng">'+(id?'<button class="btn sm danger" data-act="del-site" data-sid="'+id+'">'+(S.armed==='ps'+id?'Bấm lần nữa để xóa':'Xóa')+'</button>':'<span class="muted">Trường chính</span>')+'</div>'};
+  return '<section class="card"><div class="cardbar"><div><h2 style="padding:0">Phân hiệu</h2></div><button class="btn pri" data-act="add-site">Thêm phân hiệu</button></div>'+row('',siteName(''))+sites().map(function(p){return row(p.id,p.name)}).join('')+'<div id="siteMsg" class="hint" hidden></div></section>'}
 function parseRoster(text,old){
   var pool={};old.forEach(function(s){(pool[s.name]=pool[s.name]||[]).push(s.id)});
   return text.split(/\r?\n/).map(function(l){return l.replace(/^\s*\d+[\s.)\-\t]*/,'').trim()}).filter(Boolean).map(function(n){
@@ -577,7 +593,8 @@ function ensureCfg(){if(!cfg)cfg={name:'',year:'',classes:[]};return cfg}
 function findClass(id){return cls().filter(function(c){return c.id===id})[0]}
 document.addEventListener('click',function(ev){
   var t=ev.target.closest('[data-act]');if(!t)return;var a=t.dataset.act,D=S.drawer;
-  if(a==='part'){S.part=t.dataset.v;renderToolbar();renderView()}
+  if(a==='site'){S.view=t.dataset.v;renderHead();renderToolbar();renderView()}
+  else if(a==='part'){S.part=t.dataset.v;renderToolbar();renderView()}
   else if(a==='mode'){S.mode=t.dataset.v;renderToolbar();renderView()}
   else if(a==='period'){S.period=t.dataset.v;S.armed=null;renderToolbar();renderView()}
   else if(a==='nav'){var n=+t.dataset.d;var per=S.mode==='nhap'?'ngay':S.period;S.date=per==='ngay'?addDays(S.date,n):per==='thang'?addMonths(S.date,n):addMonths(S.date,12*n);renderToolbar();renderView()}
@@ -591,16 +608,21 @@ document.addEventListener('click',function(ev){
   else if(a==='full-pr'){D.present=String(D.size);$('#prIn').value=D.present;refreshAbs()}
   else if(a==='full-bt'){D.bt=String(findClass(D.cid).bt);$('#btIn').value=D.bt}
   else if(a==='send'){sendReport()}
+  else if(a==='add-site'){ensureCfg();cfg.sites=cfg.sites||[];var np={id:uid('p'),name:''};cfg.sites.push(np);queueCfg();renderView();var nf2=document.getElementById('pn-'+np.id);if(nf2)nf2.focus()}
+  else if(a==='del-site'){var ps=t.dataset.sid;
+    if(cfg.classes.some(function(c){return c.site===ps})){var m=$('#siteMsg');m.hidden=false;m.textContent='Còn lớp thuộc phân hiệu này. Chuyển lớp sang nơi khác trước khi xóa.';return}
+    if(S.armed!=='ps'+ps){S.armed='ps'+ps;renderView();return}
+    cfg.sites=cfg.sites.filter(function(p){return p.id!==ps});S.armed=null;if(S.view===ps)S.view='all';store.setSiteCode(ps,'').catch(onError);queueCfg();renderView()}
   else if(a==='add-class'){ensureCfg();var k={id:uid('c'),name:'',teacher:'',size:0,students:[]};cfg.classes.push(k);S.justAdded=k.id;queueCfg();renderHead();renderView();var f=document.getElementById('nm-'+k.id);if(f)f.focus()}
   else if(a==='del-class'){var key='del'+t.dataset.cid;if(S.armed!==key){S.armed=key;renderView();return}
     cfg.classes=cfg.classes.filter(function(c){return c.id!==t.dataset.cid});S.armed=null;queueCfg();renderView()}
   else if(a==='signin'){signIn()}
   else if(a==='reload'){location.reload()}
   else if(a==='signout'){signOut(auth)}
-  else if(a==='use-code'){var v=$('#codeIn').value.trim();if(v)join(v)}
-  else if(a==='gen-code'){$('#codeSet').value=newCode()}
-  else if(a==='save-code'){saveCode()}
-  else if(a==='copy-link'){copyLink()}
+  else if(a==='use-code'){var v=$('#codeIn').value.trim(),ph='';if(v.indexOf('ma=')>=0){var q=new URLSearchParams(v.slice(v.indexOf('?')+1).split('#')[0]);v=q.get('ma')||'';ph=q.get('ph')||''}if(v)join(v,ph)}
+  else if(a==='gen-code'){document.getElementById('code-'+(t.dataset.sid||'main')).value=newCode()}
+  else if(a==='save-code'){saveCode(t.dataset.sid)}
+  else if(a==='copy-link'){copyLink(t.dataset.sid)}
   else if(a==='del-day'){delDay(t)}
   else if(a==='archive'){archive(t)}
   else if(a==='dl-archive'){dlArchive(t.dataset.id)}
@@ -635,10 +657,15 @@ document.addEventListener('change',function(ev){
     else if(f==='year')cfg.year=t.value.trim();
     else if(f==='name'){k.name=t.value.trim();var s=document.getElementById('sum-'+k.id);if(s)s.textContent=k.name||'Lớp mới'}
     else if(f==='teacher')k.teacher=t.value.trim();
+    else if(f==='site')k.site=t.value;
+    else if(f==='sitename'){var sid=t.dataset.sid;if(!sid)cfg.mainName=t.value.trim();else cfg.sites.filter(function(p){return p.id===sid})[0].name=t.value.trim()}
     else if(f==='size')k.size=Math.max(0,Math.floor(+t.value)||0);
     else if(f==='bt')k.bt=t.value===''?null:Math.max(0,Math.floor(+t.value)||0);
     else if(f==='students')k.students=parseRoster(t.value,k.students);
     if(k){var cn=document.getElementById('cnt-'+k.id);if(cn)cn.textContent=csize(k)+' học sinh'}
+    if(f==='sitename'){var id=t.dataset.sid;document.querySelectorAll('select[data-f="site"] option').forEach(function(o){if(o.value===id)o.textContent=siteName(id)});
+      document.querySelectorAll('span[data-site="'+id+'"]').forEach(function(e){e.textContent=siteName(id)})}
+    if(f==='site'||f==='sitename')cfg.classes.forEach(function(c){var e=document.getElementById('at-'+c.id);if(e)e.textContent=' · '+siteName(c.site)});
     queueCfg();renderHead()}});
 window.addEventListener('hashchange',route);
 function checkDay(){var t=vnToday();if(t===S.today)return;if(S.date===S.today)S.date=t;S.today=t;renderAll()}
@@ -656,10 +683,12 @@ if(location.hash!=='#thiet-lap')history.replaceState(null,'',location.pathname+l
 /* ---------- đăng nhập và khởi động ---------- */
 var lsGet=function(){try{return localStorage.getItem(CKEY)||''}catch(e){return ''}};
 var lsSet=function(v){try{localStorage.setItem(CKEY,v)}catch(e){}};
-var urlCode=(new URLSearchParams(location.search).get('ma')||'').trim();
+var urlQ=new URLSearchParams(location.search),urlCode=(urlQ.get('ma')||'').trim(),urlSite=(urlQ.get('ph')||'').trim();
+var SKEY=CKEY+'.ph';
+var lsSite=function(){try{return localStorage.getItem(SKEY)||''}catch(e){return ''}};
 function gateHTML(){
   var err=S.gateErr?'<p class="gateerr">'+esc(S.gateErr)+'</p>':'';
-  if(S.gate==='code')return '<div class="card empty"><h2>Nhập mã của trường</h2><p>Mở đường link nhà trường gửi, hoặc nhập mã vào ô dưới.</p><div class="row"><input class="fld" id="codeIn" autocomplete="off" aria-label="Mã trường" placeholder="Mã trường"><button class="btn pri" data-act="use-code">Vào sổ</button></div>'+err+'<p style="margin:18px 0 0"><button class="lnk" data-act="signin">Quản trị đăng nhập</button></p></div>';
+  if(S.gate==='code')return '<div class="card empty"><h2>Nhập mã của trường</h2><p>Mở đường link nhà trường gửi, hoặc nhập mã vào ô dưới.</p><div class="row"><input class="fld" id="codeIn" autocomplete="off" aria-label="Mã trường" placeholder="Mã hoặc dán link"><button class="btn pri" data-act="use-code">Vào sổ</button></div>'+err+'<p style="margin:18px 0 0"><button class="lnk" data-act="signin">Quản trị đăng nhập</button></p></div>';
   if(S.gateErr)return '<div class="card empty"><h2>Chưa mở được sổ</h2><p>'+esc(S.gateErr)+'</p><div class="row"><button class="btn pri" data-act="reload">Thử lại</button></div></div>';
   return '<div class="card empty"><p>Đang mở sổ…</p></div>'}
 async function signIn(){
@@ -669,11 +698,11 @@ async function signIn(){
     var msg=c==='auth/popup-blocked'?'Trình duyệt đã chặn cửa sổ đăng nhập. Hãy mở bằng Chrome hoặc Safari rồi thử lại.':
       (c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request')?'':'Không đăng nhập được ('+(c||'lỗi không rõ')+').';
     if(S.gate==='ok'){if(msg)alert(msg)}else{S.gateErr=msg;renderView()}}}
-async function join(code){
+async function join(code,site){
   var u=auth.currentUser;if(!u)return;
-  try{await setDoc(doc(db,'members',u.uid),{code:code})}
+  try{await setDoc(doc(db,'members',u.uid),{code:code,site:site})}
   catch(e){S.gate='code';S.gateErr=e&&e.code==='permission-denied'?'Mã không đúng hoặc đã đổi. Hãy xin link mới.':'Chưa kết nối được. Kiểm tra mạng rồi thử lại.';renderAll();return}
-  lsSet(code);S.gate='ok';S.gateErr='';startStore();renderAll()}
+  lsSet(code);try{localStorage.setItem(SKEY,site)}catch(e){}S.site=site;S.gate='ok';S.gateErr='';startStore();renderAll()}
 function startStore(){
   if(store)return;
   store=fbStore();S.loaded=false;
@@ -693,21 +722,24 @@ onAuthStateChanged(auth,async function(u){
     if((u.email||'').toLowerCase()!==ADMIN){S.gateErr='';alert('Chỉ tài khoản quản trị mới đăng nhập được.');signOut(auth);return}
     me={email:ADMIN};S.admin=true;S.gate='ok';startStore();renderAll();return}
   var code=urlCode||lsGet();
-  if(code)join(code);else{S.gate='code';renderAll()}});
+  if(code)join(code,urlCode?urlSite:lsSite());else{S.gate='code';renderAll()}});
 
 /* ---------- mã trường, xóa dữ liệu, lưu cuối năm, sao lưu ---------- */
 function say(id,t){var el=$(id);if(el)el.textContent=t}
-var link=function(code){return location.origin+location.pathname+'?ma='+encodeURIComponent(code)};
+var link=function(code,site){return location.origin+location.pathname+'?ma='+encodeURIComponent(code)+(site?'&ph='+encodeURIComponent(site):'')};
 function codeCard(){
-  return '<section class="card"><h2>Link cho giáo viên</h2><div class="pick"><label class="f">Mã trường (ít nhất 8 ký tự)<input id="codeSet" autocomplete="off"></label><button class="btn" data-act="gen-code">Tạo mã ngẫu nhiên</button><button class="btn pri" data-act="save-code">Lưu mã</button><button class="btn" data-act="copy-link">Sao chép link</button></div><div id="stMsg"></div></section>'}
-function loadCode(){store.getCode().then(function(c){var el=$('#codeSet');if(el&&!el.value)el.value=c;S.code=c}).catch(onError)}
+  return '<section class="card"><h2>Link cho giáo viên</h2>'+[{id:''}].concat(sites()).map(function(p){var i=p.id||'main';
+    return '<div class="pick"><label class="f"><span data-site="'+p.id+'">'+esc(siteName(p.id))+'</span>: mã (ít nhất 8 ký tự)<input id="code-'+i+'" autocomplete="off"></label><button class="btn" data-act="gen-code" data-sid="'+p.id+'">Tạo mã</button><button class="btn pri" data-act="save-code" data-sid="'+p.id+'">Lưu mã</button><button class="btn" data-act="copy-link" data-sid="'+p.id+'">Sao chép link</button></div>'}).join('')+'<div id="stMsg" class="hint"></div></section>'}
+function loadCode(){store.getSecret().then(function(d){S.codes={'':d.code||''};sites().forEach(function(p){S.codes[p.id]=(d.sites||{})[p.id]||''});
+  Object.keys(S.codes).forEach(function(id){var el=document.getElementById('code-'+(id||'main'));if(el&&!el.value)el.value=S.codes[id]})}).catch(onError)}
 function newCode(){var a='abcdefghjkmnpqrstuvwxyz23456789',r=crypto.getRandomValues(new Uint8Array(12));return Array.from(r,function(n){return a[n%a.length]}).join('')}
-function saveCode(){var v=$('#codeSet').value.trim();
+function saveCode(id){var v=document.getElementById('code-'+(id||'main')).value.trim();
   if(!/^[A-Za-z0-9_-]{8,40}$/.test(v)){say('#stMsg','Mã cần 8 đến 40 ký tự: chữ không dấu, số, - hoặc _.');return}
-  store.setCode(v).then(function(){S.code=v;say('#stMsg','Đã lưu mã. Bấm Sao chép link rồi gửi cho giáo viên.')}).catch(onError)}
-function copyLink(){if(!S.code){say('#stMsg','Hãy lưu mã trước.');return}
-  var l=link(S.code);var show=function(){say('#stMsg',l)};
-  if(navigator.clipboard)navigator.clipboard.writeText(l).then(function(){say('#stMsg','Đã sao chép: '+l)},show);else show()}
+  if(Object.keys(S.codes||{}).some(function(k){return k!==id&&S.codes[k]===v})){say('#stMsg','Mỗi nơi cần một mã khác nhau.');return}
+  (id?store.setSiteCode(id,v):store.setCode(v)).then(function(){(S.codes=S.codes||{})[id]=v;say('#stMsg','Đã lưu mã của '+siteName(id)+'.')}).catch(onError)}
+function copyLink(id){var code=S.codes&&S.codes[id];if(!code){say('#stMsg','Hãy lưu mã trước.');return}
+  var l=link(code,id);var show=function(){say('#stMsg',l)};
+  if(navigator.clipboard)navigator.clipboard.writeText(l).then(function(){say('#stMsg','Đã sao chép link '+siteName(id)+': '+l)},show);else show()}
 
 /* xóa dữ liệu một ngày */
 function deleteCard(){
@@ -740,7 +772,7 @@ async function archive(btn){
     var all=await store.allDays(),keep=days,rows;
     days={};Object.keys(all).forEach(function(d){if(d>=from&&d<=to)days[d]=all[d]});
     var n=Object.keys(days).length;
-    try{rows=sorted().map(function(c){var t=cperiod(c,''),m=mealClass(c,'');return {name:c.name,teacher:c.teacher,size:csize(c),bt:hasBt(c)?c.bt:'',sessions:t.n,p:t.p,k:t.k,rate:pct(t.present,t.size),lunch:m.l,dinner:m.d}})}finally{days=keep}
+    try{rows=sorted().map(function(c){var t=cperiod(c,''),m=mealClass(c,'');return {name:c.name,site:sites().length?siteName(c.site):'',teacher:c.teacher,size:csize(c),bt:hasBt(c)?c.bt:'',sessions:t.n,p:t.p,k:t.k,rate:pct(t.present,t.size),lunch:m.l,dinner:m.d}})}finally{days=keep}
     if(!n){say('#arMsg','Không có dữ liệu trong khoảng ngày này.');return}
     await store.setArchive(id,{from:from,to:to,savedOn:S.today,school:(cfg&&cfg.name)||'',rows:rows});
     say('#arMsg','Đã lưu bảng năm học '+id+'.');renderArchives()}
@@ -749,7 +781,7 @@ function download(name,blob){var a=document.createElement('a');a.href=URL.create
 function dlArchive(id){
   var x=arCache.filter(function(a){return a.id===id})[0];if(!x)return;var d=x.data;
   var q=function(v){v=String(v==null?'':v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
-  var lines=[[d.school],['Năm học '+id,'từ '+dmy(d.from)+' đến '+dmy(d.to)],['Lớp','GVCN','Sĩ số','HS bán trú','Buổi báo cáo','Lượt vắng có phép','Lượt vắng không phép','Chuyên cần','Suất ăn trưa','Suất ăn tối']].concat(d.rows.map(function(r){return [r.name,r.teacher,r.size,r.bt,r.sessions,r.p,r.k,r.rate,r.lunch,r.dinner]}));
+  var lines=[[d.school],['Năm học '+id,'từ '+dmy(d.from)+' đến '+dmy(d.to)],['Lớp','Phân hiệu','GVCN','Sĩ số','HS bán trú','Buổi báo cáo','Lượt vắng có phép','Lượt vắng không phép','Chuyên cần','Suất ăn trưa','Suất ăn tối']].concat(d.rows.map(function(r){return [r.name,r.site||'',r.teacher,r.size,r.bt,r.sessions,r.p,r.k,r.rate,r.lunch,r.dinner]}));
   download('bang-nam-hoc-'+id+'.csv',new Blob(['\ufeff'+lines.map(function(l){return l.map(q).join(',')}).join('\r\n')],{type:'text/csv;charset=utf-8'}))}
 function backupCard(){
   return '<section class="card"><h2>Sao lưu</h2><div class="cardbar" style="justify-content:flex-start"><button class="btn" data-act="backup">Tải bản sao lưu</button><label class="btn" for="restoreFile" style="cursor:pointer">Chọn file để khôi phục</label><input id="restoreFile" type="file" accept=".json,application/json" hidden></div><div id="bkMsg"></div></section>'}
