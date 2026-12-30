@@ -411,7 +411,7 @@ function vDay(){
   rows+='<tr class="tot"><td class="l">Toàn trường</td>'+cells(T)+'<td></td></tr>';
   return '<section class="card"><div class="stats">'+stat('Sĩ số có mặt',T.n?T.present+'/'+T.size:'—/'+T.all,'')+stat('Bán trú '+mname(),T.cap?T.an+'/'+T.cap:'—/'+T.allCap,'')+stat('Lớp đã báo sĩ số',T.n+'/'+cls().length,'')+'</div>'+
     '<div class="tw"><table><thead><tr><th>Lớp</th><th>Sĩ số</th><th>Bán trú</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
-    '<div class="hint">26/28 là có mặt trên tổng số. Bấm vào một lớp để xem em nào nghỉ và lý do.</div></section>'}
+    '</section>'}
 
 function vClasses(){
   var date=S.date,lk=locked(date);
@@ -426,7 +426,7 @@ function classPeriodTable(prefix,kind){
   var rows='',tot={n:0,size:0,present:0,p:0,k:0};
   sorted().forEach(function(c){var t=cperiod(c,prefix);tot.n+=t.n;tot.size+=t.size;tot.present+=t.present;tot.p+=t.p;tot.k+=t.k;
     rows+='<tr class="click" tabindex="0" data-act="open-hist" data-cid="'+c.id+'" data-prefix="'+prefix+'"><td class="l"><b>'+esc(c.name)+'</b></td><td>'+t.n+'</td><td'+zc(t.p+t.k)+'>'+(t.p+t.k)+'</td><td class="'+(t.p?'cp':'z')+'">'+t.p+'</td><td class="'+(t.k?'kp':'z')+'">'+t.k+'</td><td>'+pct(t.present,t.size)+'</td><td class="chev">›</td></tr>'});
-  return '<section class="card"><h2>Theo lớp</h2><div class="sub">Lượt vắng là số lượt học sinh nghỉ cộng dồn trong '+kind+'. Bấm một lớp để xem từng em.</div><div class="tw"><table><thead><tr><th>Lớp</th><th>Buổi báo cáo</th><th>Lượt vắng</th><th>Có phép</th><th>Không phép</th><th>Chuyên cần</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'}
+  return '<section class="card"><h2>Theo lớp</h2><div class="tw"><table><thead><tr><th>Lớp</th><th>Buổi báo cáo</th><th>Lượt vắng</th><th>Có phép</th><th>Không phép</th><th>Chuyên cần</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'}
 function periodStats(P,label){return '<div class="stats">'+stat('Số ngày có báo cáo',P.days,label)+stat('Chuyên cần trung bình',pct(P.present,P.size),'')+stat('Lượt vắng có phép',num(P.p),'','cp')+stat('Lượt vắng không phép',num(P.k),'','kp')+'</div>'}
 function vAttMonth(){
   var y=+S.date.slice(0,4),m=+S.date.slice(5,7),prefix=S.date.slice(0,7),n=dim(y,m),rows='';
@@ -445,7 +445,7 @@ function mealClassTable(prefix,kind){
   sorted().forEach(function(c){var t=mealClass(c,prefix);tl+=t.l;td+=t.d;
     rows+='<tr><td class="l"><b>'+esc(c.name)+'</b></td><td>'+num(t.l)+'</td><td>'+num(t.d)+'</td><td>'+num(t.l+t.d)+'</td></tr>'});
   rows+='<tr class="tot"><td class="l">Toàn trường</td><td>'+num(tl)+'</td><td>'+num(td)+'</td><td>'+num(tl+td)+'</td></tr>';
-  return '<section class="card"><h2>Theo lớp</h2><div class="sub">Tổng số suất cộng dồn của từng lớp trong '+kind+'.</div><div class="tw"><table><thead><tr><th>Lớp</th><th>Ăn trưa</th><th>Ăn tối</th><th>Cộng</th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'}
+  return '<section class="card"><h2>Theo lớp</h2><div class="tw"><table><thead><tr><th>Lớp</th><th>Ăn trưa</th><th>Ăn tối</th><th>Cộng</th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'}
 function mealStats(P,label){var avg=function(v){return P.days?num(Math.round(v/P.days)):'—'};
   return '<div class="stats">'+stat('Tổng suất ăn trưa',num(P.l),label)+stat('Tổng suất ăn tối',num(P.d),'')+stat('Bình quân trưa mỗi ngày',avg(P.l),'')+stat('Bình quân tối mỗi ngày',avg(P.d),P.days+' ngày có số liệu')+'</div>'}
 function vMealMonth(){
@@ -471,10 +471,10 @@ function vSetup(){
       '<label class="f">Giáo viên chủ nhiệm<input id="tc-'+k.id+'" data-act="cfg" data-f="teacher" data-cid="'+k.id+'" value="'+esc(k.teacher)+'"></label>'+
       '<label class="f">Sĩ số nếu chưa nhập danh sách<input id="sz-'+k.id+'" type="number" min="0" data-act="cfg" data-f="size" data-cid="'+k.id+'" value="'+(k.size||'')+'"></label>'+
       '<label class="f">Số học sinh bán trú (ghi 0 nếu không có)<input id="bt-'+k.id+'" type="number" min="0" inputmode="numeric" data-act="cfg" data-f="bt" data-cid="'+k.id+'" value="'+(hasBt(k)?k.bt:'')+'"></label></div>'+
-      '<label class="f">Danh sách học sinh, mỗi dòng một em. Có thể dán từ Word hoặc Excel.<textarea id="ta-'+k.id+'" data-act="cfg" data-f="students" data-cid="'+k.id+'">'+esc(k.students.map(function(s){return s.name}).join('\n'))+'</textarea></label>'+
-      '<div class="clrow"><span class="reasonline">Số học sinh lấy theo danh sách khi đã nhập.</span><button class="btn sm danger" data-act="del-class" data-cid="'+k.id+'">'+(S.armed==='del'+k.id?'Bấm lần nữa để xóa lớp':'Xóa lớp')+'</button></div></div></details>'}).join('');
+      '<label class="f">Danh sách học sinh (mỗi dòng một em)<textarea id="ta-'+k.id+'" data-act="cfg" data-f="students" data-cid="'+k.id+'">'+esc(k.students.map(function(s){return s.name}).join('\n'))+'</textarea></label>'+
+      '<div class="clrow"><span></span><button class="btn sm danger" data-act="del-class" data-cid="'+k.id+'">'+(S.armed==='del'+k.id?'Bấm lần nữa để xóa lớp':'Xóa lớp')+'</button></div></div></details>'}).join('');
   return '<section class="card"><h2>Thông tin chung</h2><div class="form"><label class="f">Tên trường<input id="sName" data-act="cfg" data-f="school" value="'+esc(c.name)+'" placeholder="Trường Tiểu học …"></label><label class="f">Năm học<input id="sYear" data-act="cfg" data-f="year" value="'+esc(c.year)+'" placeholder="2026-2027"></label></div></section>'+
-   '<section class="card"><div class="cardbar"><div><h2 style="padding:0">Các lớp</h2><div class="muted" style="font-size:13px">Thay đổi được lưu tự động. Đổi danh sách không làm mất số liệu các ngày đã báo cáo.</div></div><button class="btn pri" data-act="add-class">Thêm lớp</button></div>'+
+   '<section class="card"><div class="cardbar"><div><h2 style="padding:0">Các lớp</h2></div><button class="btn pri" data-act="add-class">Thêm lớp</button></div>'+
    (list||'<div class="hint">Chưa có lớp nào. Bấm Thêm lớp để bắt đầu.</div>')+'</section>'+
    codeCard()+deleteCard()+archiveCard()+backupCard()}
 function parseRoster(text,old){
@@ -528,7 +528,7 @@ function reportHTML(c){
   var D=S.drawer,cap_=hasBt(c)?c.bt:null;
   var bt=c.bt===0?'':'<div class="box"><label for="btIn">Số học sinh bán trú '+mname(D.buoi)+(cap_!==null?' (trên '+cap_+')':'')+'</label><div class="numrow"><input id="btIn" class="bignum" type="number" min="0" inputmode="numeric" data-act="r-bt" value="'+esc(D.bt)+'">'+(cap_!==null?'<button class="btn" data-act="full-bt">Đủ '+cap_+'</button>':'')+'</div></div>';
   return '<div class="dh"><div><h2>'+esc(tenLop(c))+'</h2><div class="sm">Buổi '+bname(D.buoi)+', '+dmy(D.date)+'</div></div><button class="ib x" data-act="close-drawer" aria-label="Đóng">×</button></div>'+
-   '<div class="db">'+(D.from?'<div class="note"><span>Đã lấy số liệu vắng từ buổi sáng. Kiểm tra lại, sửa nếu khác.</span></div>':'')+
+   '<div class="db">'+(D.from?'<div class="note"><span>Lấy từ buổi sáng</span></div>':'')+
    '<div class="box"><label for="prIn">Số học sinh có mặt (tổng '+D.size+')</label><div class="numrow"><input id="prIn" class="bignum" type="number" min="0" inputmode="numeric" data-act="r-present" value="'+esc(D.present)+'"><button class="btn" data-act="full-pr">Đủ '+D.size+'</button></div><div id="absBox">'+absHTML(D,c)+'</div></div>'+bt+'</div>'+
    '<div class="df col"><p class="gateerr" id="rErr" role="alert">'+esc(D.err)+'</p><button class="bigbtn" data-act="send">BÁO CÁO</button></div>'}
 function refreshAbs(){var D=S.drawer;fitRows(D);$('#absBox').innerHTML=absHTML(D,findClass(D.cid))}
@@ -691,7 +691,7 @@ onAuthStateChanged(auth,async function(u){
 function say(id,t){var el=$(id);if(el)el.textContent=t}
 var link=function(code){return location.origin+location.pathname+'?ma='+encodeURIComponent(code)};
 function codeCard(){
-  return '<section class="card"><h2>Link cho giáo viên</h2><div class="sub">Giáo viên mở link là nhập được, không cần đăng nhập. Đổi mã thì link cũ hết hiệu lực.</div><div class="pick"><label class="f">Mã trường (ít nhất 8 ký tự)<input id="codeSet" autocomplete="off"></label><button class="btn" data-act="gen-code">Tạo mã ngẫu nhiên</button><button class="btn pri" data-act="save-code">Lưu mã</button><button class="btn" data-act="copy-link">Sao chép link</button></div><div id="stMsg"></div></section>'}
+  return '<section class="card"><h2>Link cho giáo viên</h2><div class="pick"><label class="f">Mã trường (ít nhất 8 ký tự)<input id="codeSet" autocomplete="off"></label><button class="btn" data-act="gen-code">Tạo mã ngẫu nhiên</button><button class="btn pri" data-act="save-code">Lưu mã</button><button class="btn" data-act="copy-link">Sao chép link</button></div><div id="stMsg"></div></section>'}
 function loadCode(){store.getCode().then(function(c){var el=$('#codeSet');if(el&&!el.value)el.value=c;S.code=c}).catch(onError)}
 function newCode(){var a='abcdefghjkmnpqrstuvwxyz23456789',r=crypto.getRandomValues(new Uint8Array(12));return Array.from(r,function(n){return a[n%a.length]}).join('')}
 function saveCode(){var v=$('#codeSet').value.trim();
@@ -703,7 +703,7 @@ function copyLink(){if(!S.code){say('#stMsg','Hãy lưu mã trước.');return}
 
 /* xóa dữ liệu một ngày */
 function deleteCard(){
-  return '<section class="card"><h2>Xóa dữ liệu báo cáo ngày</h2><div class="sub">Xóa rồi không lấy lại được. Nên tải bản sao lưu trước.</div><div class="pick"><label class="f">Ngày<input type="date" id="delDate" value="'+S.date+'"></label><label class="f">Loại dữ liệu<select class="fld" id="delKind"><option value="att">Sĩ số (sáng và chiều)</option><option value="meal">Báo ăn bán trú</option><option value="all">Cả hai</option></select></label><button class="btn danger" data-act="del-day">Xóa dữ liệu</button></div><div id="delMsg" class="hint"></div></section>'}
+  return '<section class="card"><h2>Xóa dữ liệu báo cáo ngày</h2><div class="sub">Xóa rồi không lấy lại được.</div><div class="pick"><label class="f">Ngày<input type="date" id="delDate" value="'+S.date+'"></label><label class="f">Loại dữ liệu<select class="fld" id="delKind"><option value="att">Sĩ số (sáng và chiều)</option><option value="meal">Báo ăn bán trú</option><option value="all">Cả hai</option></select></label><button class="btn danger" data-act="del-day">Xóa dữ liệu</button></div><div id="delMsg" class="hint"></div></section>'}
 async function delDay(btn){
   var d=$('#delDate').value,kind=$('#delKind').value;if(!d)return;
   if(btn.dataset.armed!==d+kind){btn.dataset.armed=d+kind;btn.textContent='Bấm lần nữa để xóa ngày '+dmy(d);return}
@@ -718,7 +718,7 @@ async function delDay(btn){
 /* lưu bảng cuối năm học */
 function yearRange(){var m=/(\d{4})\D+(\d{4})/.exec((cfg&&cfg.year)||''),y=m?+m[1]:+S.today.slice(0,4)-(+S.today.slice(5,7)<8?1:0);return {id:y+'-'+(y+1),from:y+'-08-01',to:(y+1)+'-07-31'}}
 function archiveCard(){var r=yearRange();
-  return '<section class="card"><h2>Kết thúc năm học</h2><div class="sub">Lưu bảng tổng hợp của từng lớp trong năm học. Bảng đã lưu không đổi dù sau này sửa lớp hay xóa dữ liệu.</div><div class="pick"><label class="f">Năm học<input id="arId" value="'+r.id+'"></label><label class="f">Từ ngày<input type="date" id="arFrom" value="'+r.from+'"></label><label class="f">Đến ngày<input type="date" id="arTo" value="'+r.to+'"></label><button class="btn pri" data-act="archive">Lưu bảng năm học</button></div><div id="arMsg" class="hint"></div><div id="arList"></div></section>'}
+  return '<section class="card"><h2>Kết thúc năm học</h2><div class="pick"><label class="f">Năm học<input id="arId" value="'+r.id+'"></label><label class="f">Từ ngày<input type="date" id="arFrom" value="'+r.from+'"></label><label class="f">Đến ngày<input type="date" id="arTo" value="'+r.to+'"></label><button class="btn pri" data-act="archive">Lưu bảng năm học</button></div><div id="arMsg" class="hint"></div><div id="arList"></div></section>'}
 var arCache=[];
 function renderArchives(){
   store.listArchives().then(function(a){arCache=a;var el=$('#arList');if(!el)return;
@@ -744,7 +744,7 @@ function dlArchive(id){
   var lines=[[d.school],['Năm học '+id,'từ '+dmy(d.from)+' đến '+dmy(d.to)],['Lớp','GVCN','Sĩ số','HS bán trú','Buổi báo cáo','Lượt vắng có phép','Lượt vắng không phép','Chuyên cần','Suất ăn trưa','Suất ăn tối']].concat(d.rows.map(function(r){return [r.name,r.teacher,r.size,r.bt,r.sessions,r.p,r.k,r.rate,r.lunch,r.dinner]}));
   download('bang-nam-hoc-'+id+'.csv',new Blob(['\ufeff'+lines.map(function(l){return l.map(q).join(',')}).join('\r\n')],{type:'text/csv;charset=utf-8'}))}
 function backupCard(){
-  return '<section class="card"><h2>Sao lưu</h2><div class="sub">Tải toàn bộ số liệu về máy để lưu dự phòng, hoặc khôi phục từ một file đã tải trước đó.</div><div class="cardbar" style="justify-content:flex-start"><button class="btn" data-act="backup">Tải bản sao lưu</button><label class="btn" for="restoreFile" style="cursor:pointer">Chọn file để khôi phục</label><input id="restoreFile" type="file" accept=".json,application/json" hidden></div><div id="bkMsg"></div></section>'}
+  return '<section class="card"><h2>Sao lưu</h2><div class="cardbar" style="justify-content:flex-start"><button class="btn" data-act="backup">Tải bản sao lưu</button><label class="btn" for="restoreFile" style="cursor:pointer">Chọn file để khôi phục</label><input id="restoreFile" type="file" accept=".json,application/json" hidden></div><div id="bkMsg"></div></section>'}
 async function backup(){
   say('#bkMsg','Đang chuẩn bị file…');
   try{var all=await store.allDays();
