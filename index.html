@@ -191,13 +191,13 @@ tr.tot td{font-weight:600;background:var(--accent-weak);border-top:0}
 .sitebar{display:flex;gap:6px;width:100%;overflow-x:auto;padding-bottom:2px}
 .sitebar button{white-space:nowrap;padding:7px 14px;border-radius:20px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-weight:500}
 .sitebar button[aria-pressed="true"]{background:var(--accent-weak);border-color:var(--accent);color:var(--ink)}
-.brand .yr{font-size:14px}
+.brand .yr{font-size:14px}.brand .yr:empty{display:none}.brand .sy{color:var(--accent);font-weight:600}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="top">
-    <div class="brand"><div class="school" id="schoolName">Sĩ số và bán trú</div><div class="yr" id="yearLine"></div></div>
+    <div class="brand"><div class="school" id="schoolName">Sĩ số và bán trú</div><div class="yr" id="yearLine"></div><div class="yr sy" id="syLine"></div></div>
     <nav class="tabs" aria-label="Các mục">
       <a href="#sang" data-tab="sang">Buổi sáng</a><a href="#chieu" data-tab="chieu">Buổi chiều</a><a href="#thiet-lap" data-tab="thiet-lap" id="setupTab" hidden>Thiết lập</a>
     </nav>
@@ -364,7 +364,8 @@ function renderHead(){
   $('#schoolName').textContent=(cfg&&cfg.name)||'Sĩ số và bán trú';
   $('#who').textContent=S.admin?me.email:'';$('#outBtn').hidden=!S.admin;$('#inBtn').hidden=S.admin||(S.gate!=='ok'&&!S.gateErr);
   $('#setupTab').hidden=!S.admin;
-  var p=curSite();$('#yearLine').textContent=sites().length?(p===null?'Tất cả phân hiệu':siteName(p)):(cfg&&cfg.year?'Năm học '+cfg.year:'');
+  var p=curSite();$('#yearLine').textContent=sites().length?(p===null?'Tất cả phân hiệu':siteName(p)):'';
+  $('#syLine').textContent=cfg&&cfg.year?'Năm học '+cfg.year:'';
   document.querySelectorAll('.tabs a').forEach(function(a){if(a.dataset.tab===(S.section==='thiet-lap'?'thiet-lap':S.buoi==='c'?'chieu':'sang'))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
 function renderToolbar(){
   var el=$('#toolbar');
